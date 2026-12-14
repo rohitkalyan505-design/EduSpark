@@ -1,0 +1,86 @@
+# EduSpark – Security, Privacy & Payment Verification Specification
+
+**Principle:** EduSpark handles student identities, academic performance, and payment records. Security and privacy controls are mandatory from Phase 0—never an afterthought.
+
+---
+
+## 1. Authentication & Application Security Controls
+
+### 1.1 Identity & Credential Hygiene
+* **Strong Passwords & Verification**: Enforce minimum password strength (client + Firebase policy) and mandatory email verification for students.
+* **Controlled Secrets Management**:
+  * Never commit `.env.local`, Firebase Admin private keys (`FIREBASE_PRIVATE_KEY`), or `SUPABASE_SERVICE_ROLE_KEY` to Git.
+  * Provide `.env.example` with placeholder variable names only.
+* **Token & Session Lifecycle**: Verify Firebase ID tokens server-side with revocation checks; clear client/session state cleanly on logout and handle token expiry gracefully.
+
+### 1.2 Backend & API Hardening
+* **Zod Validation Everywhere**: Reject unexpected fields (prevent mass-assignment of `role`, `account_status`, or `entitlement_status`).
+* **Parameterized Queries**: Use Supabase query builder / parameterized SQL exclusively—never string-concatenated SQL.
+* **No Data Leakage**: Strip `question_options.is_correct` and unreleased answers from student assessment-attempt responses until after submission.
+* **Server-Side Rate Limiting**: Protect `/api/v1/auth/*`, `/api/v1/payments/*`, `/api/v1/library/reports`, and signed-URL generation against abuse.
+* **Centralized Error Handling**: Never return raw database errors, stack traces, or internal paths in API responses; log details server-side.
+
+---
+
+## 2. File & Supabase Storage Security
+
+1. **Private Buckets by Default**: `academic-resources` bucket must have `public = false`.
+2. **Strict Upload Validation**:
+   * Allow only approved MIME types (`application/pdf`, `image/png`, `image/jpeg`) verified by server-side header/magic-byte inspection where feasible, not just filename extension.
+   * Enforce strict max file size (e.g., `15 MB` for PDFs, `5 MB` for answer diagrams) and sanitize filenames into UUID/hierarchy-based storage keys.
+3. **Upload Ownership & Mandatory Review**: Record `uploaded_by` in `resource_files`. Newly uploaded files stay invisible to students (`draft` / `pending_review`) until an Administrator approves the parent `resources` record.
+4. **Short-Lived Signed URLs**: Issue signed download/preview URLs (`expiresIn: 60–300s`) only after confirming user authentication, active status, publication status, and role/entitlement permissions.
+5. **Malware Scanning Note**: Because serverless hosting (Vercel/Cloudflare) does not run native ClamAV daemons, either evaluate a free external/worker scanning option before opening wide faculty uploads or restrict uploads strictly to verified CMR faculty + Admin review.
+
+---
+
+## 3. Secure One-Time ₹59 Payment Verification
+
+**Pricing Rule (Decisions 11 & 12):** Fixed **₹59 one-time access fee**. Never a recurring subscription. Entitlement duration remains configurable via `system_settings` and `access_entitlements.expires_at`.
+
+### 3.1 Server-Verified Payment Flow
+```text
+Student (/student/profile or /pricing)
+   │ 1. POST /api/v1/payments/initiate (authenticated student)
+   ▼
+Next.js Backend
+   │ 2. Checks no active entitlement exists; creates `payments` row (`initiated`, 59.00 INR)
+   │    Returns order/intent reference (or simulated demo session if payment_mode='simulated_demo')
+   ▼
+Payment Provider Checkout (Razorpay in prod / Clearly Labelled Simulator in demo)
+   │ 3. Provider returns payment_id + order_id + cryptographic signature
+   ▼
+Next.js Backend (/api/v1/payments/verify & /api/v1/payments/webhook)
+   │ 4. Server verifies HMAC-SHA256 signature using server-only secret
+   │    Verifies amount === 5900 paise (₹59.00) and currency === 'INR'
+   │ 5. Inside DB transaction:
+   │    - Updates `payments.transaction_status = 'verified'` (idempotent on provider_payment_id)
+   │    - Inserts/activates `access_entitlements` (`entitlement_status = 'active'`)
+   │    - Writes `audit_logs` + `notifications`
+   ▼
+Student sees active access status
+```
+
+### 3.2 Critical Payment Security Rules
+1. **Browser Cannot Grant Access**: Client callbacks can only trigger `/api/v1/payments/verify`; the server independently verifies the provider signature and amount (`₹59.00 INR`) before updating `payments` or `access_entitlements`.
+2. **Separation of Records**: `payments` (financial transaction history) and `access_entitlements` (current authorization state) are separate tables so refunds, chargebacks, or admin revocations can revoke access without erasing financial history.
+3. **Simulated Demo Integrity**: During pre-commercial demonstration (`payment_mode = 'simulated_demo'`), UI must clearly display **"Demo / Simulated Payment — No Real Money Charged"** and store `is_simulated = true` in `payments`.
+4. **No Live Gateway Before Authorization**: Razorpay (or another Indian gateway) will not be connected to live keys until pricing, entitlement duration, commercial hosting, and institutional permissions are approved.
+
+---
+
+## 4. Student Privacy & Institutional Governance
+
+* **Data Minimization**: Collect only required academic profile fields (name, email, CMR department, programme, regulation, year, semester).
+* **No Public Student Exposure**: Individual student scores, weak topics, and study plans are strictly private—never exposed publicly or to un-assigned faculty.
+* **Consent & Transparency**: Privacy Policy and registration flow must explain what learning/attempt data is collected and why; obtain appropriate institutional approval and student consent before any live CMR pilot.
+* **Account Deletion & Retention**: Provide a clear account/data deletion request flow (`/student/profile` → `support_requests`) and configurable retention schedules for old assessment attempts and audit logs.
+* **AI Privacy Rule**: Never send personal student academic records to external AI providers.
+
+---
+
+## 5. Reliability, Backups & Audit Trail
+
+* **Version-Controlled Migrations**: All schema changes live in `supabase/migrations/`.
+* **Immutable Audit Logging**: Administrative actions (role changes, faculty approvals, content approvals/rejections, account suspensions, payment reconciliations, `system_settings` updates) write append-only records to `audit_logs`.
+* **Backup & Recovery**: Document and periodically export/back up critical academic master data and configuration before schema migrations (noting Supabase Free tier lacks automated Point-in-Time Recovery).

@@ -1,0 +1,76 @@
+# EduSpark – Deployment, Hosting & Cost Strategy Guide
+
+**Local Verified Baseline:** Windows 64-bit · Node.js `v24.18.0` · npm `11.16.0` · Git `2.55.0`  
+**Target Development Cost:** ₹0 during initial build and non-commercial HOD demonstration
+
+---
+
+## 1. Free-Tier Service Limits & Commercial Hosting Evaluation (Decision 15)
+
+### 1.1 Hosting Policy Warning (Vercel Hobby vs. Commercial ₹59 Launch)
+* **Vercel Hobby Plan (Free)**: Suitable **only** for local/non-commercial development previews and pre-payment HOD demonstrations (`100 GB` Fast Data Transfer, `10 GB` Fast Origin Transfer, `1M` function invocations/mo). **Vercel Hobby Terms of Service strictly prohibit commercial or revenue-generating applications.**
+* **Commercial Launch Requirement**: Before accepting any real ₹59 payments from students, EduSpark **must** evaluate and migrate to a commercial-eligible hosting plan:
+  * **Option A – Cloudflare Workers / Pages (Free or Paid $5/mo)**: Free tier permits commercial SaaS usage (subject to `100,000` requests/day and `10 ms` CPU time per invocation on Free; Next.js runs via OpenNext adapter).
+  * **Option B – Vercel Pro ($20/seat/month)**: Full native Next.js App Router support for commercial products.
+
+### 1.2 Backend & Identity Service Limits
+| Service | Free Tier Allowance | Operational Risks & Upgrade Triggers |
+| :--- | :--- | :--- |
+| **Firebase Authentication (Spark)** | **50,000 MAUs/mo** (soft cap **3,000 DAUs**) for Email/Password | Email/Password + verification + reset stay free. **SMS/Phone OTP is never free** (avoid enabling). |
+| **Supabase Free Plan** | **500 MB** PostgreSQL, **1 GB** Storage, **10 GB** total egress/mo (`5 GB` uncached + `5 GB` cached), **2 active projects** | **Auto-pauses after 7 days of inactivity**; lacks automated PITR backups. PDFs across 4 B.Tech years can exceed `1 GB` storage or `10 GB` egress quickly—enforce PDF compression & short-lived signed downloads. **Supabase Pro ($25/mo)** removes 7-day pausing and adds capacity. |
+| **GitHub Free Plan** | Unlimited private/public repositories | Standard repository collaboration & CI limits |
+
+### 1.3 Expected Future Costs (When Scaling Beyond Demo)
+1. **Payment Gateway (e.g., Razorpay)**: `₹0` setup/AMC; standard **2% + 18% GST (~2.36%)** per domestic/UPI transaction (~**₹1.39** fee on a ₹59 payment, netting ~₹57.61 before applicable taxes). RuPay Credit Card on UPI carries 2.15% + GST.
+2. **Commercial Hosting**: Cloudflare Workers Paid (`$5/mo`) or Vercel Pro (`$20/seat/mo`) once accepting payments.
+3. **Database & File Storage Expansion**: Supabase Pro (`$25/mo`) when approaching 500 MB DB, 1 GB storage, 10 GB egress, or requiring zero auto-pause + automated backups.
+4. **Custom Domain & Transactional Email**: Annual `.in`/`.com` domain cost + email service beyond free limits (if adding payment receipts/admin alerts outside Firebase Auth emails).
+5. **AI APIs**: **₹0** initially (deterministic Early-Support & Planner; never add paid AI APIs without explicit budget approval).
+
+---
+
+## 2. Environment Variable Contract (`.env.example`)
+
+Secrets must **never** be committed to Git. Only `NEXT_PUBLIC_*` keys are exposed to the browser:
+
+```dotenv
+# Public Client Configuration (Browser-Safe)
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+
+# Server-Only Secrets (NEVER prefix with NEXT_PUBLIC_)
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Payment & Policy Configuration
+EDUSPARK_PAYMENT_MODE=simulated_demo
+EDUSPARK_PRICE_INR=59
+# RAZORPAY_KEY_ID=            # Enable only when authorized for live payments
+# RAZORPAY_KEY_SECRET=        # Server-only
+# RAZORPAY_WEBHOOK_SECRET=    # Server-only
+```
+
+---
+
+## 3. Pre-Deployment Checklist
+
+1. Confirm all tests pass (`npm run lint`, Vitest unit/integration/security suites, Playwright E2E, `npm run build`).
+2. Confirm RLS is enabled (deny-all for `anon`/`authenticated`) across all 47 Supabase tables and `academic-resources` Storage bucket is private (`public = false`).
+3. Confirm `EDUSPARK_PAYMENT_MODE=simulated_demo` for HOD demonstration (never display simulated payments as real revenue).
+4. Verify Firebase authorized domains match the deployment domain.
+5. Export a clean pre-deployment SQL backup of academic master data (`institutions`, `departments`, `regulations`, `subjects`, `subject_offerings`).
+
+---
+
+## 4. Rollback & Recovery Procedures
+
+* **Application Rollback**: Re-promote the previous verified immutable deployment artifact in the hosting dashboard (Vercel/Cloudflare) and verify `/api/v1` health.
+* **Database Rollback**: Every migration in `supabase/migrations/` must have a documented forward-fix or paired down-migration plan; always take a `pg_dump` snapshot prior to applying destructive migrations on Supabase Free tier.
+* **Key Rotation**: If any server secret (`FIREBASE_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, webhook secret) is suspected exposed, rotate immediately in the provider console, update host env vars, and redeploy.

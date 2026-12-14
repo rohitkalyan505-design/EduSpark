@@ -1,0 +1,117 @@
+# EduSpark – API Design Specification
+
+**API Root:** `/api/v1/*` (Next.js App Router Route Handlers)  
+**Validation:** Zod schemas (`src/lib/validation/`) + JSDoc contracts  
+**Auth Header:** `Authorization: Bearer <firebase-id-token>` on all protected endpoints
+
+---
+
+## 1. API Design Standards
+
+### 1.1 Standard JSON Envelope
+All endpoints return consistent, predictable JSON structures:
+
+```json
+// Success
+{
+  "success": true,
+  "data": { },
+  "meta": { "page": 1, "pageSize": 20, "total": 120 }
+}
+
+// Error
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN_ROLE",
+    "message": "Human-readable error without internal stack traces.",
+    "details": []
+  }
+}
+```
+
+### 1.2 Global Rules
+* **Pagination**: All collection endpoints accept `page` (default `1`) and `pageSize` (default `20`, max `50`).
+* **Server-Derived Identity**: `profileId`, `role`, and `studentProfileId` are **always** derived from the verified Firebase token + database lookup—never accepted from request bodies or query strings.
+* **Input Sanitization**: Every `POST`/`PATCH`/`PUT` body and query parameter is parsed via `zodSchema.safeParse()`. Invalid payloads fail fast with HTTP `400 Bad Request`.
+* **HTTP Status Codes**: `200` OK, `201` Created, `400` Validation Error, `401` Unauthenticated/Invalid Token, `403` Forbidden/Pending/Suspended/No Entitlement, `404` Not Found, `409` Conflict (e.g., duplicate submission/email), `429` Rate Limited, `500` Internal Error.
+
+---
+
+## 2. Endpoint Modules (`/api/v1/`)
+
+### 2.1 Auth & User Session (`/api/v1/auth`, `/api/v1/users`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/register-student` | Verified Firebase User (new) | Creates `profiles`, `user_roles (student)`, and initial `student_profiles` after verifying Firebase ID token + `email_verified` |
+| `POST` | `/api/v1/auth/faculty-request` | Public / Firebase User | Submits `faculty_requests` (status `pending`); never activates faculty access directly |
+| `GET` | `/api/v1/auth/me` | Authenticated | Returns verified profile, active role, account status, academic placement (incl. regulation), and entitlement status |
+| `GET/PATCH` | `/api/v1/users/profile` | Student / Faculty / Admin | Reads or updates allowed personal profile fields (students may update department/regulation/year/semester; cannot touch role or status) |
+| `POST` | `/api/v1/users/deletion-request` | Student / Faculty | Logs account deletion request into `support_requests` & `audit_logs` |
+
+### 2.2 Academic Master Data (`/api/v1/academics`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/academics/structure` | Public / Authenticated | Returns active institutions (CMR Engineering College), departments, programmes, regulations, years, semesters (cached) |
+| `GET` | `/api/v1/academics/subjects` | Authenticated (or Public catalog summary) | Filters `subject_offerings` by `departmentId`, `regulationId`, `yearId`, `semesterId` |
+| `GET` | `/api/v1/academics/subjects/[id]/syllabus` | Authenticated | Returns `syllabus_units` and `topics` for a subject offering |
+| `GET` | `/api/v1/academics/exam-calendar` | Student / Faculty / Admin | Returns Admin-managed official exam dates (`official_admin`) filtered by regulation/semester + student's own personal dates |
+
+### 2.3 Examination Library (`/api/v1/library`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/library/resources` | Student (entitled/preview rules), Faculty (assigned), Admin | Paginated search & filter across published resources (`department`, `regulation`, `year`, `semester`, `subject`, `type`, `sourceOrigin`, `q`) |
+| `GET` | `/api/v1/library/resources/[id]` | Authorized Role | Resource details + linked metadata; records view activity |
+| `POST` | `/api/v1/library/resources/[id]/signed-url` | Authorized Role | Verifies publication & entitlement/scope, issues short-lived Supabase Storage signed URL |
+| `GET` | `/api/v1/library/questions` | Authorized Role | Paginated published questions with unit/topic filters & provenance badges |
+| `GET` | `/api/v1/library/questions/[id]/answers` | Authorized Role | Published step-by-step answers & supporting diagrams |
+| `GET/POST/DELETE` | `/api/v1/library/bookmarks` | Student | Manage saved resources/questions |
+| `POST` | `/api/v1/library/reports` | Student / Faculty | Submit `support_requests` (`content_report`) for broken or inaccurate content |
+| `POST/PATCH` | `/api/v1/library/faculty/upload` | Faculty (assigned subject) / Admin | Validates file metadata, generates signed upload target or uploads via server, stores `resources` + `resource_files` in `draft` or `pending_review` |
+| `POST/PATCH` | `/api/v1/library/faculty/questions` | Faculty (assigned) / Admin | Create/edit questions, MCQ options, answers & submit to Admin approval queue |
+
+### 2.4 Assessments & Practice (`/api/v1/assessments`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/assessments` | Student (published), Faculty (assigned), Admin | List available topic-wise practices and mock exams |
+| `POST` | `/api/v1/assessments/[id]/attempts` | Student | Starts an `assessment_attempts` record and returns questions **without** `is_correct` flags |
+| `POST` | `/api/v1/assessments/attempts/[attemptId]/submit` | Student (owner) | Evaluates answers server-side in a transaction, persists `attempt_answers`, updates `topic_performance`, and triggers deterministic `learning_recommendations` |
+| `GET` | `/api/v1/assessments/attempts/[attemptId]/review` | Student (owner) | Returns submitted score, correct/incorrect breakdown, and step-by-step explanations |
+
+### 2.5 Early-Support Engine (`/api/v1/early-support`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/early-support/summary` | Student | Returns topic-level mastery breakdown, repeated-mistake flags, and progress trend |
+| `GET` | `/api/v1/early-support/recommendations` | Student | Lists active rule-based revision recommendations linked to Library & Planner |
+| `GET` | `/api/v1/early-support/faculty/student-progress` | Faculty (strictly assigned & `can_view_student_progress = true`) | Returns authorized student/cohort topic progress for assigned subjects only |
+
+### 2.6 Study Planner (`/api/v1/planner`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET/PUT` | `/api/v1/planner/preferences` | Student | Read/update daily hours limit, breaks, and weekly study targets |
+| `GET/POST` | `/api/v1/planner/personal-dates` | Student | Create/edit/delete personal study milestones (`schedule_source = 'student_personal'`) |
+| `POST` | `/api/v1/planner/generate` | Student | Generates realistic editable timetable combining official + personal exam dates & Early-Support topic priorities |
+| `GET/PATCH` | `/api/v1/planner/plans` | Student | View active study plan and edit items |
+| `POST/PATCH/DELETE` | `/api/v1/planner/tasks` | Student | Create tasks, mark complete, or reschedule unfinished tasks |
+| `POST` | `/api/v1/planner/sessions` | Student | Log completed study session durations |
+
+### 2.7 Payments & Entitlements (`/api/v1/payments`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/payments/status` | Student | Returns student's current payment records and `access_entitlements` status |
+| `POST` | `/api/v1/payments/initiate` | Student | Creates server-side payment intent (`59.00 INR`); rejects if active entitlement already exists |
+| `POST` | `/api/v1/payments/verify` | Student / Gateway Callback | Verifies cryptographic gateway signature (or explicit server-side simulated demo token when `payment_mode = 'simulated_demo'`), writes `payments`, activates `access_entitlements` |
+| `POST` | `/api/v1/payments/webhook` | Payment Provider (Signed) | Server-to-server idempotent webhook verification (production gateway) |
+
+### 2.8 Notifications & Administration (`/api/v1/notifications`, `/api/v1/admin`)
+| Method | Endpoint | Allowed Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET/PATCH` | `/api/v1/notifications` | Authenticated | List user notifications and mark read |
+| `GET/POST/PATCH` | `/api/v1/admin/users` | Admin | Manage accounts, status (`suspend`/`activate`), and controlled faculty/admin provisioning |
+| `GET/POST` | `/api/v1/admin/faculty-requests` | Admin | Approve or reject pending faculty requests; assigns `faculty` role |
+| `POST/PATCH/DELETE` | `/api/v1/admin/academics/*` | Admin | CRUD for departments, programmes, regulations, years, semesters, subjects, offerings, units, topics, and **official exam schedules** |
+| `POST` | `/api/v1/admin/faculty-assignments` | Admin | Assign faculty to `subject_offering_id` and student progress scope |
+| `GET/POST` | `/api/v1/admin/approvals` | Admin | Review `pending_review` faculty content; approve (publish), request changes, or reject (`content_reviews` + `audit_logs`) |
+| `GET/PATCH` | `/api/v1/admin/payments` | Admin | Reconcile payment records and manage access entitlements |
+| `GET/PUT` | `/api/v1/admin/settings` | Admin | Manage `system_settings` (e.g., `entitlement_duration_policy`, `payment_mode`) |
+| `GET` | `/api/v1/admin/audit-logs` | Admin | Paginated administrative and security audit trail |
