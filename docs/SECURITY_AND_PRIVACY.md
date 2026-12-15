@@ -84,3 +84,16 @@ Student sees active access status
 * **Version-Controlled Migrations**: All schema changes live in `supabase/migrations/`.
 * **Immutable Audit Logging**: Administrative actions (role changes, faculty approvals, content approvals/rejections, account suspensions, payment reconciliations, `system_settings` updates) write append-only records to `audit_logs`.
 * **Backup & Recovery**: Document and periodically export/back up critical academic master data and configuration before schema migrations (noting Supabase Free tier lacks automated Point-in-Time Recovery).
+
+---
+
+## 6. Database Security Baseline (Phase 3)
+
+* **Deny-by-default RLS:** all 49 application tables have RLS enabled and **no policies**. `anon` and `authenticated` get zero rows and no write access. Do not add permissive policies to make tests pass.
+* **Grant hardening:** in addition to RLS, `ALL` privileges on public tables, sequences and functions are revoked from `PUBLIC`, `anon`, and `authenticated`. `service_role` keeps server-only access. RLS alone is not treated as the authorization system.
+* **service_role restrictions:** never expose `SUPABASE_SERVICE_ROLE_KEY` to browser code (`NEXT_PUBLIC_*`) or commit it. A server query with `service_role` must still verify Firebase identity and enforce ownership, role, approval, and entitlement rules in `src/server/policies/`.
+* **Firebase identity storage:** `profiles.firebase_uid` and `faculty_requests.firebase_uid` are external text references. No foreign key references `auth.users`, and Supabase Auth is not enabled as the application login provider.
+* **Database invariants:** `payments` enforces fixed `59.00 INR`; `access_entitlements.expires_at` stays configurable and must be after `starts_at`; approved content requires an approver/reviewer; `exam_schedules` separates official and personal dates; `bookmarks` requires exactly one target; `audit_logs` rejects `UPDATE` and `DELETE` through a trigger.
+* **SQL injection and secrets:** all migrations use static SQL with explicit constraints and no embedded credentials. `supabase/seed.sql` contains only the three system roles.
+* **Local validation:** `npm run db:validate` and `npm run db:test` verify the migrations, constraints and deny behavior on real PostgreSQL compiled to WebAssembly (PGlite). pgTAP tests are provided for `supabase test db` when a local Supabase/Docker stack is available. No remote or production database was connected.
+* **Known limitation:** RLS policies for future direct browser access and Supabase Storage bucket policies are not implemented in Phase 3.

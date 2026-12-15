@@ -83,10 +83,14 @@ Firebase Authentication proves **who the user is** (`firebase_uid`), while Supab
 * **Server-Only `service_role` Key**: `SUPABASE_SERVICE_ROLE_KEY` is stored exclusively in server environment variables and **never** prefixed with `NEXT_PUBLIC_` or imported into client components.
 * **How Authorization Works with `service_role`**: Because `service_role` bypasses PostgreSQL Row Level Security (RLS), **every server query must run behind `src/server/policies/`** inside Next.js Route Handlers/Server Components before calling `src/server/repositories/`.
 * **Why RLS Must Still Be Enabled (Defense-in-Depth)**:
-  1. Enable RLS on **all 47 tables** in Supabase PostgreSQL.
-  2. Configure default **deny-all policies** for Supabase's `anon` and `authenticated` roles on every sensitive table and storage bucket.
-  3. This guarantees that even if `NEXT_PUBLIC_SUPABASE_ANON_KEY` is inspected in browser traffic, direct browser-to-Supabase REST/PostgREST or Storage requests return zero rows and zero files.
-  4. If direct browser-to-Supabase access is ever introduced in a future phase, a verified Firebase-to-Supabase JWT bridge and fine-grained per-user RLS policies must be implemented and tested first.
+  1. RLS is enabled on **all 49 application tables** (47 approved domain tables + `resource_access_logs` + `important_question_set_items`) in `supabase/migrations/20261215000800_row_level_security.sql`.
+  2. **Zero policies are created.** This is the Phase 3 strict deny-by-default baseline for `anon` and `authenticated`. Table, sequence and function privileges are also revoked from `PUBLIC`, `anon`, and `authenticated`.
+  3. `service_role` keeps server-only table access. Because `service_role` bypasses RLS, every server operation must still run behind Firebase token verification and `src/server/policies/`.
+  4. Firebase identities are stored as text external references (`profiles.firebase_uid`, `faculty_requests.firebase_uid`) with no foreign key to `auth.users`.
+  5. This guarantees that even if `NEXT_PUBLIC_SUPABASE_ANON_KEY` is inspected in browser traffic, direct browser-to-Supabase REST/PostgREST requests cannot read or write application tables.
+  6. If direct browser-to-Supabase access is ever introduced in a future phase, a verified Firebase-to-Supabase JWT bridge and fine-grained per-user RLS policies must be implemented and tested first.
+
+> **Phase 3 verification note:** The migration and RLS deny behavior were tested against real PostgreSQL through PGlite (`npm run db:test`). The Supabase CLI local stack and pgTAP suite were not run because Docker/Supabase CLI are unavailable on this host. The Next.js middleware/policy layer does not exist yet (Phase 4/5).
 
 ---
 

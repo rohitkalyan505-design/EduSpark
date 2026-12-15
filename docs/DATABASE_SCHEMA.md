@@ -2,6 +2,7 @@
 
 **Database Engine:** Supabase PostgreSQL  
 **Baseline Model:** 47 Relational Tables (PDF Section 7) + Architectural Review & Resolved Relationships
+**Phase 3 Implementation:** 47 approved domain tables + 2 Phase 3 support tables (`resource_access_logs`, `important_question_set_items`) = **49 application tables** in `supabase/migrations/`.
 
 ---
 
@@ -52,8 +53,8 @@ Per the project initialization audit, the 47-table list in `EDU SPARK.pdf` (Sect
    * Explicitly links `submitted_by` (faculty) and `reviewed_by` (must hold `admin` role) with `review_status` (`pending_review`, `approved`, `changes_requested`, `rejected`) and enforces `submitted_by <> reviewed_by` where independent review applies.
 5. **Payment-to-Entitlement Separation (`payments` & `access_entitlements`) (Decisions 11 & 12)**:
    * `access_entitlements` references `profile_id` and nullable `payment_id` (supporting verified ₹59 payments or explicit audited admin overrides), plus `is_simulated` flag (for demo clarity) and nullable `expires_at` driven by `system_settings` until duration policy is finalized.
-6. **Student Recently Viewed & Download History Gap**:
-   * Section 16 requires *Recently viewed materials* and *Download history*. Rather than adding an unapproved 48th table immediately, `audit_logs` (or a dedicated lightweight `resource_access_logs` table if approved in Phase 3) should record `(profile_id, resource_id, action_type: 'view'|'download', created_at)` indexed by `(profile_id, created_at DESC)`. Highlighted in Section 5 below.
+6. **Student Recently Viewed & Download History**:
+   * Section 16 requires *Recently viewed materials* and *Download history*. Phase 3 resolved this with a dedicated `resource_access_logs` support table (DEC-023), indexed by `(profile_id, created_at DESC)` and `(resource_id, created_at DESC)`. High-volume access events are kept out of `audit_logs`.
 
 ---
 
@@ -95,7 +96,7 @@ Per the project initialization audit, the 47-table list in `EDU SPARK.pdf` (Sect
 | `question_options` | `id` (UUID PK), `question_id`, `option_label` (`A`–`D`), `option_text`, `is_correct` (BOOL, never leaked to students pre-submit), `display_order` | FK `question_id → questions.id` (`ON DELETE CASCADE`) |
 | `answers` | `id` (UUID PK), `question_id`, `answer_text`, `step_by_step_explanation`, `supporting_resource_id` (nullable diagram/PDF), `publication_status`, `created_by`, `reviewed_by` | FKs to `questions`, `resources`, `profiles` |
 | `question_topic_mappings` | `id` (UUID PK), `question_id`, `topic_id`, `weight` | FKs to `questions`, `topics`; `UNIQUE (question_id, topic_id)` |
-| `important_question_sets` | `id` (UUID PK), `resource_id` (UNIQUE), `subject_offering_id`, `syllabus_unit_id` (nullable), `classification`, `question_ids_or_mapping` via join/order | FKs to `resources`, `subject_offerings`, `syllabus_units` *(see Section 4 note on set-item linking)* |
+| `important_question_sets` | `id` (UUID PK), `resource_id` (UNIQUE), `subject_offering_id`, `syllabus_unit_id` (nullable), `classification`, ordered members via `important_question_set_items` | FKs to `resources`, `subject_offerings`, `syllabus_units`; `important_question_set_items` has `UNIQUE (set_id, position)` and `UNIQUE (set_id, question_id)` |
 | `bookmarks` | `id` (UUID PK), `profile_id`, `resource_id` (nullable), `question_id` (nullable), `created_at` | FKs to `profiles`, `resources`, `questions`; `CHECK ((resource_id IS NOT NULL) <> (question_id IS NOT NULL))` |
 | `content_reviews` | `id` (UUID PK), `entity_type` (`resource`, `question`, `answer`, `assessment`), `entity_id`, `submitted_by`, `reviewer_id`, `decision` (`pending`, `approved`, `changes_requested`, `rejected`), `comments`, `reviewed_at` | FKs `submitted_by → profiles.id`, `reviewer_id → profiles.id` (Admin enforced in service policy) |
 | `content_versions` | `id` (UUID PK), `entity_type`, `entity_id`, `version_number`, `snapshot_payload` (JSONB), `change_summary`, `created_by`, `created_at` | FK `created_by → profiles.id`; `UNIQUE (entity_type, entity_id, version_number)` |
@@ -143,6 +144,61 @@ To prevent full-table scans as records scale across 4 B.Tech years and all depar
 
 ---
 
-## 5. Minor Schema Decisions to Confirm in Phase 3 Migration
-1. **`important_question_sets` membership**: Add a `question_ids` array/JSONB or an explicit join relation (`important_question_set_items`) if an ordered multi-question list is rendered inline instead of a single uploaded PDF.
-2. **Recently viewed & download history**: Record `library.resource.viewed` and `library.resource.downloaded` events in `audit_logs` (or add a dedicated `resource_access_logs` table during Phase 3) so Student Dashboard *Recently accessed resources* and *Download history* query quickly without scanning admin audit records.
+## 5. Resolved Phase 3 Schema Decisions
+
+1. **`important_question_sets` membership (DEC-024)**: Resolved with an explicit join table `important_question_set_items` (`id`, `set_id`, `question_id`, `position`, `created_at`). `position` is greater than 0; `UNIQUE (set_id, position)` keeps the order deterministic; `UNIQUE (set_id, question_id)` prevents duplicate membership.
+2. **Recently viewed & download history (DEC-023)**: Resolved with a dedicated `resource_access_logs` table (`id`, `profile_id`, `resource_id`, `action_type` in `view`/`download`, `created_at`). It is indexed for student history queries and is separate from administrative/security `audit_logs`.
+3. **Content review naming (DEC-022)**: `content_reviews.decision` uses `pending`, `approved`, `changes_requested`, `rejected`, and the reviewer FK is `reviewer_id`. This resolves the earlier narrative mismatch with `review_status`.
+
+---
+
+## 6. Phase 3 Migration Implementation (Verified)
+
+### 6.1 Migration Sequence
+
+| Migration file | Scope |
+| :--- | :--- |
+| `20261215000100_extensions_and_helpers.sql` | `pg_trgm` extension; `set_updated_at()` and `prevent_audit_log_mutation()` functions |
+| `20261215000200_academic_master.sql` | 10 Academic Master tables |
+| `20261215000300_identity_and_access.sql` | 8 Identity & Access tables |
+| `20261215000400_examination_library.sql` | 11 approved Examination Library tables + `important_question_set_items` + `resource_access_logs` |
+| `20261215000500_assessment_and_early_support.sql` | 6 Assessment & Early-Support tables |
+| `20261215000600_study_planner.sql` | 6 Study Planner tables |
+| `20261215000700_platform_management.sql` | 6 Platform Management tables |
+| `20261215000800_row_level_security.sql` | RLS on all 49 tables, privilege revokes, `service_role` grants |
+
+`supabase/seed.sql` inserts only the three system roles (`student`, `faculty`, `admin`). No institution, department, regulation, subject, exam schedule, question, or user row is seeded.
+
+### 6.2 Table Inventory
+
+* **Approved domain tables:** 47 (8 Identity & Access, 10 Academic Master, 11 Examination Library, 6 Assessment & Early-Support, 6 Study Planner, 6 Platform Management).
+* **Phase 3 support tables:** 2 (`important_question_set_items`, `resource_access_logs`).
+* **Total application tables:** 49. Every table has a primary key and RLS enabled.
+
+### 6.3 Constraints, Delete Behavior and Indexing
+
+* UUID primary keys use `gen_random_uuid()`; `roles.id` is a small `SMALLINT` identity key. All timestamps use `TIMESTAMPTZ`; calendar dates use `DATE`.
+* Foreign keys are explicit. Academic master tables use `ON DELETE RESTRICT` to avoid silent cascade deletion. Owned records such as `student_profiles`, `resource_files`, `question_options`, assessment attempts, study plans and personal exam schedules cascade from their owning record. Optional references such as `approved_by`, `reviewed_by`, `supporting_resource_id` and optional topic links use `ON DELETE SET NULL`.
+* Key unique rules include `subject_offerings (department_id, regulation_id, semester_id, subject_id)`, `question_papers (resource_id)`, `important_question_sets (resource_id)`, `content_versions (entity_type, entity_id, version_number)`, `assessment_questions (assessment_id, question_id)`, `attempt_answers (attempt_id, question_id)`, and `topic_performance (student_profile_id, topic_id)`. `bookmarks` uses partial unique indexes per target type.
+* Key CHECK rules include account statuses, exam schedule ownership, bookmark exactly-one-target, fixed INR 59.00 payment price, `expires_at > starts_at`, approved content requiring an approver/reviewer (and `published_at` for resources), faculty approval requiring reviewer fields, and positive question-set position.
+* Mandatory query paths, workflow columns and foreign keys are indexed. `pg_trgm` GIN indexes cover `resources.title` and `questions.prompt_text`. Full index names are in the migration files and checked by the static tests.
+
+### 6.4 Database Security Model
+
+* **RLS:** enabled on all 49 tables with **zero policies** (strict deny-by-default). `anon` and `authenticated` cannot read or write tables directly.
+* **Grants:** `ALL` on public tables, sequences and functions is revoked from `PUBLIC`, `anon`, and `authenticated`. `service_role` keeps server-only access and bypasses RLS. The server layer must still verify Firebase tokens and enforce authorization.
+* **Firebase identity:** `profiles.firebase_uid` and `faculty_requests.firebase_uid` are text references. No table has a foreign key to `auth.users`, and Supabase Auth is not used as the application identity provider.
+* **Functions and triggers:** both functions are `SECURITY INVOKER`; no `SECURITY DEFINER` function exists. `updated_at` triggers exist on `profiles`, `planner_preferences`, `access_entitlements`, and `system_settings`. `audit_logs` blocks `UPDATE` and `DELETE`.
+
+### 6.5 Local Validation Status
+
+* **Executed:** static migration checks (`npm run db:validate`, 10 tests) and real PostgreSQL migration/constraint/RLS tests through `@electric-sql/pglite` (`npm run db:test`, 15 tests).
+* **Not executed:** Supabase CLI local stack (`supabase db reset`, `supabase test db`) because Supabase CLI and Docker are not installed on this host. pgTAP definitions are present in `supabase/tests/database/001_schema_and_security.test.sql`.
+* **Not connected:** no remote Supabase project, no production credentials, no Storage bucket provisioning in Phase 3.
+
+### 6.6 Known Limitations
+
+* Cross-table academic consistency (for example, a department belonging to the same institution as a subject, or semester 1/2 mapping to Year 1) is left to server-side validation; it is not enforced by database triggers.
+* RLS policy design for direct browser access is intentionally not implemented. Any future direct Supabase access needs a separately designed and tested Firebase-to-Supabase trust bridge.
+* Supabase Storage buckets, signed URLs, and application repositories belong to later phases.
+* Transactional seed reference settings (for example, `entitlement_duration_policy` and `payment_mode`) are intentionally not inserted until Phase 14 decisions are finalized.

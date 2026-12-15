@@ -115,3 +115,19 @@ All endpoints return consistent, predictable JSON structures:
 | `GET/PATCH` | `/api/v1/admin/payments` | Admin | Reconcile payment records and manage access entitlements |
 | `GET/PUT` | `/api/v1/admin/settings` | Admin | Manage `system_settings` (e.g., `entitlement_duration_policy`, `payment_mode`) |
 | `GET` | `/api/v1/admin/audit-logs` | Admin | Paginated administrative and security audit trail |
+
+---
+
+## 3. Database Enforcement Notes (Phase 3)
+
+* **Server-only data access:** the API uses the server-only Supabase `service_role` client inside repositories. Browsers must not query Supabase tables directly. Phase 3 RLS has zero policies for `anon` and `authenticated`.
+* **Identity:** after Firebase token verification, repositories use the verified `uid` to look up `profiles.firebase_uid`. No request body may supply a trusted role, Firebase UID, or `studentProfileId`.
+* **Response statuses and schema checks:**
+  * Payment endpoints must record `amount_inr = 59.00` and `currency = 'INR'`; the database rejects other amounts.
+  * `POST /api/v1/payments/verify` must set `paid_at` when moving a payment to `verified`.
+  * Resource, question, answer, and assessment approval requests must set the matching approver/reviewer field before `publication_status = 'approved'` is saved.
+  * `POST /api/v1/planner/personal-dates` must create `schedule_source = 'student_personal'` rows with `student_profile_id`; official calendar writes are Admin-only with `student_profile_id = NULL`.
+  * Library resource detail and signed-URL endpoints should insert `resource_access_logs` rows (`view` or `download`) for *Recently viewed* and *Download history*.
+  * Important-question set responses should order items by `important_question_set_items.position`.
+* **Error handling:** database check/unique/FK errors must be mapped to safe API error envelopes without exposing SQL text. Return `409 Conflict` for duplicate unique values where appropriate and `400` for invalid state transitions.
+* **Not implemented in Phase 3:** the endpoints above remain specifications. No Route Handlers, Firebase verification code, or Supabase repositories exist yet.

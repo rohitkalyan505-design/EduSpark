@@ -62,7 +62,7 @@ EDUSPARK_PRICE_INR=59
 ## 3. Pre-Deployment Checklist
 
 1. Confirm all tests pass (`npm run lint`, Vitest unit/integration/security suites, Playwright E2E, `npm run build`).
-2. Confirm RLS is enabled (deny-all for `anon`/`authenticated`) across all 47 Supabase tables and `academic-resources` Storage bucket is private (`public = false`).
+2. Confirm RLS is enabled (deny-all for `anon`/`authenticated`) across all 49 application tables (47 approved + 2 Phase 3 support tables) and the `academic-resources` Storage bucket is private (`public = false`).
 3. Confirm `EDUSPARK_PAYMENT_MODE=simulated_demo` for HOD demonstration (never display simulated payments as real revenue).
 4. Verify Firebase authorized domains match the deployment domain.
 5. Export a clean pre-deployment SQL backup of academic master data (`institutions`, `departments`, `regulations`, `subjects`, `subject_offerings`).
@@ -74,3 +74,36 @@ EDUSPARK_PRICE_INR=59
 * **Application Rollback**: Re-promote the previous verified immutable deployment artifact in the hosting dashboard (Vercel/Cloudflare) and verify `/api/v1` health.
 * **Database Rollback**: Every migration in `supabase/migrations/` must have a documented forward-fix or paired down-migration plan; always take a `pg_dump` snapshot prior to applying destructive migrations on Supabase Free tier.
 * **Key Rotation**: If any server secret (`FIREBASE_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, webhook secret) is suspected exposed, rotate immediately in the provider console, update host env vars, and redeploy.
+
+---
+
+## 5. Phase 3 Database Migration & Local Workflow
+
+### 5.1 Apply Migrations
+
+* Migration files live in `supabase/migrations/` and are ordered by timestamp. Apply them in filename order.
+* `supabase/seed.sql` inserts only the three system roles. It does not create CMR academic data.
+* **Do not connect this project to a production database during development.** Phase 3 was validated without any remote Supabase project or real credentials.
+
+### 5.2 Local Validation Commands (No Remote Connection)
+
+| Command | Requires | Purpose |
+| :--- | :--- | :--- |
+| `npm run db:validate` | Node.js only | Static checks on migrations, constraints, RLS statements and seed safety. |
+| `npm run db:test` | Node.js only | Applies all migrations and seed to an in-memory real PostgreSQL engine (PGlite) and tests constraints/RLS behavior. |
+| `supabase start` | Supabase CLI + Docker | Start the official Supabase local stack (not installed on the Phase 3 host). |
+| `supabase db reset` | Supabase CLI + Docker | Rebuild the local database from `supabase/migrations/` and `supabase/seed.sql`. |
+| `supabase test db` | Supabase CLI + Docker | Run pgTAP tests in `supabase/tests/database/`. |
+
+### 5.3 RLS and Service-Role Reminder
+
+* All 49 tables have RLS enabled with zero policies. Keep it deny-by-default.
+* `SUPABASE_SERVICE_ROLE_KEY` stays server-only. It bypasses RLS, so server-side Firebase token checks and policies are still required.
+* No permissive browser policies were added. Do not add them just to pass a test or a quick client query.
+* Supabase Storage bucket setup (`academic-resources`, private) is not part of Phase 3 migrations; configure it in its own later phase.
+
+### 5.4 Known Limitations
+
+* Supabase CLI, Docker, and a local PostgreSQL server were not available on the Phase 3 host. `supabase db reset`, `supabase test db`, and full Supabase stack checks are **NOT RUN**.
+* PGlite does not provide PostgREST, Supabase Auth, or Storage. It verifies SQL migrations, constraints, triggers and RLS behavior only.
+* No remote Supabase project was created or connected.

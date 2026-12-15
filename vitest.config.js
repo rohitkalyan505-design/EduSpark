@@ -9,7 +9,7 @@ module.exports = {
   },
   test: {
     environment: "node",
-    include: ["tests/unit/**/*.test.js"],
+    include: ["tests/unit/**/*.test.js", "tests/database/**/*.test.js"],
     coverage: {
       provider: "v8",
       reportsDirectory: "./coverage",

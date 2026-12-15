@@ -213,11 +213,14 @@ EduSpark/
 │
 ├── supabase/
 │   ├── migrations/
-│   ├── seed/
+│   ├── tests/
+│   │   └── database/
+│   ├── seed.sql
 │   └── config.toml
 │
 ├── tests/
 │   ├── unit/
+│   ├── database/
 │   ├── integration/
 │   ├── security/
 │   └── e2e/

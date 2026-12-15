@@ -79,6 +79,20 @@ Firebase Authentication and Supabase PostgreSQL are independent systems. Signing
 5. Policies validate account status (`active`), role (`student` / `faculty` / `admin`), faculty approval & subject assignment, or student ₹59 entitlement before reading/writing data.
 6. Database RLS on `anon` and `authenticated` Postgres roles is locked to **deny-all by default** as defense-in-depth, ensuring zero direct unauthenticated browser access to Supabase tables or buckets.
 
+### 3.3 Database Foundation (Phase 3)
+
+The database layer is implemented in `supabase/`:
+
+* `supabase/migrations/` contains eight ordered SQL migrations (helpers/extensions, Academic Master, Identity & Access, Examination Library, Assessment & Early-Support, Study Planner, Platform Management, RLS/grants).
+* All **47 approved domain tables** plus two Phase 3 support tables (`important_question_set_items`, `resource_access_logs`) are created. Total: **49 application tables**.
+* `supabase/seed.sql` inserts only the three system roles. No CMR academic catalog data is seeded.
+* RLS is enabled on all 49 tables with **zero policies**. Table, sequence and function grants are revoked from `PUBLIC`, `anon`, and `authenticated`; `service_role` keeps server-only access.
+* Firebase UIDs are stored as text references. No foreign key points to `auth.users`.
+* Server-side repositories must use `service_role` only after Firebase token verification and policy checks in `src/server/policies/`. The database schema does not replace those checks.
+* Local database tests: `npm run db:validate` (static migration checks) and `npm run db:test` (migrations and RLS behavior on embedded PostgreSQL through PGlite). `supabase test db` pgTAP definitions are in `supabase/tests/database/` for use when Docker and Supabase CLI are available.
+
+See [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) Section 6 for the full inventory, constraints, indexes, triggers and limitations.
+
 ---
 
 ## 4. Storage Architecture & Document Delivery

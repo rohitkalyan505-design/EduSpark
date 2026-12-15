@@ -13,6 +13,9 @@
 | Integration | `vitest` | Route Handlers, Firebase-to-Supabase auth/role middleware, DB repository contracts | `tests/integration/` |
 | Security & AuthZ | `vitest` / API test harness | Role boundaries, privilege escalation blocks, signed-URL & payment spoofing checks | `tests/security/` |
 | End-to-End & Responsive | `@playwright/test` | Full browser journeys across desktop (`1440px`), tablet (`768px`), mobile (`390px`) | `tests/e2e/` |
+| Database (static) | `vitest` | Migration order, table inventory, key constraints, RLS statements and seed safety | `tests/unit/databaseSchema.test.js` |
+| Database (executed) | `vitest` + `@electric-sql/pglite` | Apply all migrations to real PostgreSQL (WASM), test checks/triggers and deny-by-default RLS behavior | `tests/database/` |
+| Database (Supabase local) | pgTAP via `supabase test db` | Schema, indexes, grants and RLS checks on a local Supabase stack (requires CLI + Docker) | `supabase/tests/database/` |
 
 ---
 
@@ -55,3 +58,19 @@ A phase or release **fails** verification if any of the following fail:
 
 ## 4. Phase Gate Rule
 Before advancing from any phase in [PROJECT_BLUEPRINT.md](./PROJECT_BLUEPRINT.md), the corresponding tests in `tests/` must be implemented, executed, and recorded in the phase verification notes.
+
+---
+
+## 5. Phase 3 Database Testing Commands & Status
+
+| Command | What it proves | Phase 3 status |
+| :--- | :--- | :--- |
+| `npm run db:validate` | Static checks: 47 approved domain tables + 2 support tables, ordered migrations, PKs, FK ordering, key constraints, RLS statements, zero policies, indexes, function/trigger definitions, seed contains only roles. | **PASSED** (executed) |
+| `npm run db:test` | Applies every migration and `seed.sql` to a fresh embedded PostgreSQL instance (PGlite); verifies actual table creation, constraints, triggers, fixed price, audit immutability, privilege revocation and RLS denial for a non-owner role. | **PASSED** (executed) |
+| `supabase test db` | Runs `supabase/tests/database/001_schema_and_security.test.sql` with pgTAP against the local Supabase stack. | **NOT RUN** — Supabase CLI and Docker are not installed on this host. File is provided for later use. |
+
+**Important distinction:** PGlite is a real PostgreSQL engine compiled to WebAssembly, not a fake SQL parser. It validates migrations and RLS behavior. It does not replace the full Supabase local stack (PostgREST, GoTrue, Storage, Supabase CLI policy checks). No remote Supabase project was used.
+
+**RLS behavior test scope:** After migrations, test roles `anon` and `authenticated` have no table privileges. A separate probe role is granted table privileges but has no matching policy and is not the table owner; `SELECT` returns zero rows and `INSERT` is rejected. `service_role` with `BYPASSRLS` can read rows as designed.
+
+**Phase 4 note:** Firebase Authentication tests, API integration tests and application-level permission tests remain for Phases 4–5 and are not part of Phase 3.

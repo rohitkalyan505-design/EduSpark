@@ -3,8 +3,8 @@
 **One Platform. Every Department. Every B.Tech Year.**  
 An integrated academic learning, student-support, and examination-preparation platform for B.Tech students (initial institution scope: **CMR Engineering College**).
 
-> **Current Project Stage:** Phase 2.2 complete — application foundation, security headers, and unit/E2E test setup are in place.  
-> The homepage is a static introduction to the three core modules. Firebase Authentication, Supabase, payments, dashboards, and the three academic modules are **not** implemented yet (planned for later phases). No academic content is seeded.
+> **Current Project Stage:** Phase 3 complete — Supabase PostgreSQL database foundation is in place with 8 ordered SQL migrations, 47 approved domain tables + 2 Phase 3 support tables, strict deny-by-default RLS, and database tests.
+> The homepage is still a static introduction to the three core modules. Firebase Authentication, the Next.js API layer, Supabase runtime connection, payments, dashboards, and the three academic modules are **not** implemented yet (planned for later phases). No CMR academic data is seeded. No remote Supabase project was created or connected.
 
 ---
 
@@ -16,8 +16,10 @@ An integrated academic learning, student-support, and examination-preparation pl
 
 ---
 
-## Implemented Baseline (Phase 2.2)
+## Implemented Baseline (Phases 2.2–3)
 
+* **Database foundation (Phase 3)**: `supabase/migrations/` contains ordered SQL for all 47 approved tables plus `important_question_set_items` and `resource_access_logs`. RLS is enabled on all 49 tables with zero policies; `anon`/`authenticated`/`PUBLIC` privileges are revoked. Firebase UIDs are text references with no `auth.users` FK. `supabase/seed.sql` inserts only the three system roles. See `supabase/README.md` and [docs/DATABASE_SCHEMA.md](./docs/DATABASE_SCHEMA.md) Section 6.
+* **Database tests**: `npm run db:validate` (static checks) and `npm run db:test` (migrations, constraints and RLS behavior in embedded real PostgreSQL through `@electric-sql/pglite`, dev-only). pgTAP definitions are in `supabase/tests/database/` for future `supabase test db` runs; Supabase CLI/Docker are not installed on this host.
 * **Framework**: Next.js `16.5.1` App Router (Turbopack) with React `19.3.1`, JavaScript only (no TypeScript).
 * **Styling**: Tailwind CSS `4.3.3` through `@tailwindcss/turbopack` (loader configured in `next.config.mjs`; there is no `postcss.config.mjs`). Light-theme tokens are defined with `@theme inline` in `src/app/globals.css`.
 * **Fonts**: System font stack (`--font-sans` / `--font-mono` in `globals.css`). No external font network requests.
@@ -31,7 +33,7 @@ An integrated academic learning, student-support, and examination-preparation pl
 
 ### Dependencies not yet installed (planned for later phases)
 
-`firebase`, `firebase-admin`, `@supabase/supabase-js`, `react-hook-form`, `@hookform/resolvers`, `shadcn/ui` (`components.json`), `lucide-react`, `recharts`. The finalized technical baseline below describes the target stack; only the "Implemented Baseline" list is installed today.
+`firebase`, `firebase-admin`, `@supabase/supabase-js`, `react-hook-form`, `@hookform/resolvers`, `shadcn/ui` (`components.json`), `lucide-react`, `recharts`. The finalized technical baseline below describes the target stack; only the "Implemented Baseline" list is installed today. `@electric-sql/pglite` is installed as a dev-only database test engine, not an application runtime dependency.
 
 ---
 
@@ -58,6 +60,8 @@ An integrated academic learning, student-support, and examination-preparation pl
 | `npm run test:unit` | Run Vitest tests in `tests/unit` |
 | `npm run test:watch` | Run Vitest in watch mode |
 | `npm run test:e2e` | Run Playwright E2E tests (starts dev server on port 3000) |
+| `npm run db:validate` | Static Phase 3 migration/schema security checks (no database server needed) |
+| `npm run db:test` | Apply migrations and test constraints/RLS on embedded PostgreSQL (PGlite, in-memory) |
 
 ---
 
@@ -76,6 +80,7 @@ An integrated academic learning, student-support, and examination-preparation pl
 | [TESTING_PLAN.md](./docs/TESTING_PLAN.md) | 13 test categories, Vitest/Playwright strategy & mandatory release acceptance criteria |
 | [DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md) | Free-tier limits, Vercel Hobby commercial warning, env vars, backup & rollback guide |
 | [DECISION_LOG.md](./docs/DECISION_LOG.md) | Finalized decisions register, resolved contradictions & open stakeholder items |
+| [supabase/README.md](./supabase/README.md) | Database folder layout, migration order, RLS model and local validation workflow |
 
 ---
 
@@ -87,15 +92,16 @@ An integrated academic learning, student-support, and examination-preparation pl
 * **Python**: `3.12.10`
 * **Editor**: VS Code `1.144.1`
 * **Free Disk Space (`C:\`)**: ~92.59 GiB
+* **Database tooling check (Phase 3)**: Supabase CLI, Docker, and local PostgreSQL are not installed. Executed migration/RLS tests use `@electric-sql/pglite` (dev-only). `supabase db reset` and `supabase test db` were not run.
 
 ---
 
 ## Environment Files
 
-`.env.example` contains placeholder values only. Copy it to `.env.local` and fill in real values when a later phase needs them. No environment variables are required to run the Phase 2.2 app or tests. Real `.env*` files (except `.env.example`) are ignored by Git.
+`.env.example` contains placeholder values only. Copy it to `.env.local` and fill in real values when a later phase needs them. No environment variables are required to run the Phase 2.2 app, the Phase 3 in-memory database tests, or the static checks. Real `.env*` files (except `.env.example`) are ignored by Git.
 
 ---
 
 ## Next Step
 
-Phase 3 — database foundation (Supabase SQL migrations) or the next approved milestone. Phase 3–16 features must follow the phased roadmap in [PROJECT_BLUEPRINT.md](./docs/PROJECT_BLUEPRINT.md).
+Phase 4 — Firebase Authentication (student sign-up, email verification, login, reset and logout), only after Phase 3 review. Phase 3 database migrations were not applied to any remote Supabase project. Phase 4–16 features must follow the phased roadmap in [PROJECT_BLUEPRINT.md](./docs/PROJECT_BLUEPRINT.md).
