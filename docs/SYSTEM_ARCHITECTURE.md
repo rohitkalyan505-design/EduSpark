@@ -49,7 +49,8 @@
 | :--- | :--- | :--- | :--- |
 | Framework | Next.js (App Router) | `16.x` (`16.5+`) | SSR/RSC pages, route groups, `/api/v1/*` Route Handlers |
 | UI Library | React / React DOM | `19.x` | Server Components by default; `"use client"` for hooks/charts/forms |
-| Styling | Tailwind CSS + `@tailwindcss/postcss` | `4.x` | CSS-first `@import "tailwindcss";` & `@theme` tokens (light theme only) |
+| Styling | Tailwind CSS + `@tailwindcss/turbopack` | `4.x` (`4.3.3` installed) | CSS-first `@import "tailwindcss";` & `@theme inline` tokens (light theme only). Configured as a Turbopack loader rule for `*.css` in `next.config.mjs`. No `postcss.config.mjs` is used. |
+| Fonts | System font stack | N/A | No external font requests. `--font-sans` and `--font-mono` in `src/app/globals.css` use `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, ...` and monospace equivalents. |
 | UI Primitives | `shadcn/ui` (JS) + `lucide-react` | `latest` / `^1.91.0` | `components.json` configured with `"tsx": false` |
 | Forms & Validation | `react-hook-form`, `zod`, `@hookform/resolvers` | `^7.93`, `^4.6`, `^7.0` | Shared Zod schemas validate both browser forms & API payloads |
 | Charts | `recharts` | `^3.11.3` | Topic mastery & progress charts inside Client Components |
@@ -105,13 +106,28 @@ Firebase Authentication and Supabase PostgreSQL are independent systems. Signing
 
 ## 5. Scalability, Search & Deterministic "AI" Architecture
 
-### 5.1 Query & Data Growth Strategy
+### 5.1 Next.js Caching, Prefetching & Worker Configuration (Phase 2.2)
+
+Current baseline in `next.config.mjs`:
+* **`cacheComponents: true`** enables Next.js 16 Cache Components: data fetching is dynamic by default, caching is opt-in with `use cache` / `cacheLife` / `cacheTag`, and Partial Prerendering is the default behavior. Cache Components requires the Node.js runtime (no `runtime = 'edge'`).
+* **`partialPrefetching: true`** is set explicitly as required with `cacheComponents`. Links prefetch one reusable App Shell per route; route-specific data resolves after navigation.
+* **`experimental.turbopackPluginRuntimeStrategy: "forceWorkerThreads"`** is set because the default child-process strategy fails with `EACCES` on this Windows host, and Node.js `>= 24.13.1` falls back to child processes when worker threads are not forced. This setting bypasses Next.js protection against a known Node.js worker-thread teardown crash; review it when upgrading Node.js or Next.js.
+* **Public home page**: `/` is currently statically prerendered. No cache directives are used yet.
+
+**Future authenticated-route caching requirements (not yet implemented):**
+1. Authenticated student, faculty, and admin routes must never be cached publicly or shared across users. Any `use cache` entry that reads user identity, role, entitlement, or attempt data must include a user-scoped cache key or avoid caching entirely.
+2. Read-heavy public academic master data (departments, regulations, subjects) may use `use cache` with short `cacheLife` and `cacheTag` values, invalidated by Admin CMS writes.
+3. Never cache Route Handler responses that return private files, signed URLs, payment status, or assessment answers without explicit per-user cache keys.
+4. Dynamic APIs such as `cookies()` and `headers()` must be read inside the route or a request-scoped function; keep session-dependent UI out of statically prerendered shells or let Partial Prerendering stream it.
+5. Re-verify these rules with tests when Firebase Auth and Supabase are connected.
+
+### 5.2 Query & Data Growth Strategy
 * **Academic Master vs. Activity Separation**: Slowly changing academic structure (`institutions` through `topics`) is strictly separated from high-volume student activity (`assessment_attempts`, `attempt_answers`, `study_sessions`, `audit_logs`).
 * **Pagination & Projections**: Every list endpoint enforces bounded pagination (`page`, `pageSize` capped e.g. `<= 50`) and selects only screen-required columns.
 * **Measured Caching**: Read-heavy academic master trees (CMR departments, regulations, subjects) can use short-TTL server caching (`revalidateTag`) invalidated when an Admin edits academic structure.
 * **Search**: Initial search uses indexed PostgreSQL `ILIKE` / `pg_trgm` / `tsvector` full-text indexes on `subjects`, `resources`, `questions`, and `question_papers`—no paid search cluster until telemetry proves need.
 
-### 5.2 Deterministic Early-Support & Study Planner (₹0 AI Cost)
+### 5.3 Deterministic Early-Support & Study Planner (₹0 AI Cost)
 * **Early-Support Engine**: Computes topic accuracy `correct / total`, weighted recency score (comparing last $N$ attempts vs. historical baseline), repeated-mistake flags (same question or sub-topic missed $\ge 2$ times), and threshold rules (e.g., `< 50%` *Needs More Practice*, `50%–79%` *Revise & Reassess*, `>= 80%` *On Track*).
 * **Study Planner Engine**: Prioritizes topics using `urgency (days to exam) × weakness (1 - accuracy) × unfinished_tasks`, slots study blocks within `planner_preferences.daily_hours_limit`, inserts mandatory breaks, and outputs editable `study_tasks`.
 * **No External AI Data Leakage**: Student identities and performance records are never transmitted to external AI APIs.

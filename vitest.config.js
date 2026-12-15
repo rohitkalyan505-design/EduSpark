@@ -1,0 +1,18 @@
+const path = require("node:path");
+
+/** @type {import("vitest/config").ViteUserConfig} */
+module.exports = {
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
+  test: {
+    environment: "node",
+    include: ["tests/unit/**/*.test.js"],
+    coverage: {
+      provider: "v8",
+      reportsDirectory: "./coverage",
+    },
+  },
+};

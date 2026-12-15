@@ -24,6 +24,11 @@ This log records all finalized baseline decisions from `EDU SPARK.pdf`, our init
 | **DEC-014** | **No paid APIs / ₹0 initial build strategy** | PDF Section 10 & Decision 14. Early-Support & Study Planner run deterministically without paid AI APIs. |
 | **DEC-015** | **Commercial hosting evaluation before live payments** | Audit finding & Decision 15. Vercel Hobby prohibits commercial apps; evaluate Cloudflare Workers/Pages or Vercel Pro before accepting real ₹59 payments. |
 | **DEC-016** | **Reconciled Documentation & App Route Map** | Resolved PDF p. 50 vs. p. 73 doc names (11 docs in `docs/` including `SECURITY_AND_PRIVACY.md`) and aligned `/student/bookmarks`, `/student/help`, `/faculty/reviews`, `/faculty/notifications`, `/faculty/profile`, `/admin/notifications`, `/admin/audit-logs`. |
+| **DEC-017** | **Tailwind CSS v4 via `@tailwindcss/turbopack` loader** | Phase 2.2 implementation. Tailwind is configured as a Turbopack loader rule for `*.css` in `next.config.mjs`; no `postcss.config.mjs` exists. Design tokens stay in `src/app/globals.css` with `@theme inline`. |
+| **DEC-018** | **System font stack (no external font network requests)** | Phase 2.2 implementation. `src/app/globals.css` defines `--font-sans` and `--font-mono` using system fonts (`ui-sans-serif`, `system-ui`, `Segoe UI`, etc.). This keeps builds offline-safe and avoids third-party font requests for student privacy. |
+| **DEC-019** | **Next.js 16 Cache Components + Partial Prefetching baseline** | Phase 2.2 configuration: `cacheComponents: true`, `partialPrefetching: true`. Future authenticated routes must not be cached across users; see `SYSTEM_ARCHITECTURE.md` Section 5.1. |
+| **DEC-020** | **Windows worker strategy for Turbopack** | `experimental.turbopackPluginRuntimeStrategy: "forceWorkerThreads"` is required on this Windows host because child processes fail with `EACCES` and worker threads otherwise fall back to child processes on Node.js `>= 24.13.1`. This bypasses a known Node.js worker-thread crash guard; re-check on Node.js/Next.js upgrades. |
+| **DEC-021** | **Favicon location** | The favicon is the App Router metadata file `src/app/favicon.ico`. No `public/favicon.ico` file exists. |
 
 ---
 

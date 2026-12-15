@@ -84,8 +84,8 @@ EduSpark/
 ├── public/
 │   ├── images/
 │   ├── icons/
-│   ├── logos/
-│   └── favicon.ico
+│   └── logos/
+│   # Favicon lives in src/app/favicon.ico (Next.js App Router metadata file)
 │
 ├── docs/
 │   ├── PROJECT_BLUEPRINT.md
@@ -231,10 +231,10 @@ EduSpark/
 ├── components.json                  # shadcn/ui (tsx: false)
 ├── eslint.config.mjs
 ├── jsconfig.json
-├── next.config.mjs
+├── next.config.mjs                  # Tailwind via @tailwindcss/turbopack loader; no postcss.config.mjs
 ├── package.json
 ├── package-lock.json
-├── postcss.config.mjs
+├── playwright.config.js
 ├── README.md
 └── vitest.config.js
 ```

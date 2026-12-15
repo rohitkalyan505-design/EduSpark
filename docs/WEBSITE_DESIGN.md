@@ -15,7 +15,7 @@
 | **Background** | `#FFFFFF` (White) | Main page canvas, cards, modals, forms, primary reading surfaces |
 | **Accent** | `#7955B8` (Purple) | Secondary highlights, Early-Support badges, progress accents, CTA highlights |
 | **Secondary Background** | `#F3F5F9` (Light Grey) | App shell background, sidebars, subtle card containers, table header bands |
-| **Design Style** | Modern Professional | Clean typography, generous whitespace, clear action hierarchy, uncluttered screens |
+| **Design Style** | Modern Professional | Clean typography, generous whitespace, clear action hierarchy, uncluttered screens. Uses a system font stack (`--font-sans` / `--font-mono` in `globals.css`); no external font requests. |
 | **Icons** | `lucide-react` | Consistent stroke icons across navigation, module cards, and status badges |
 | **UI Library** | `shadcn/ui` (JavaScript) | Accessible primitives customized to Tailwind v4 `@theme` CSS variables in `globals.css` |
 
