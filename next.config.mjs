@@ -21,7 +21,9 @@ const contentSecurityPolicy = [
   isDevelopment
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
     : "script-src 'self' 'unsafe-inline'",
-  isDevelopment ? "connect-src 'self' ws: wss:" : "connect-src 'self'",
+  isDevelopment
+    ? "connect-src 'self' ws: wss: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com"
+    : "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com",
 ].join("; ");
 
 const securityHeaders = [

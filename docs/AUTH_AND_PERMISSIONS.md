@@ -106,3 +106,36 @@ Firebase Authentication proves **who the user is** (`firebase_uid`), while Supab
 | Active `student` | `/student/dashboard` |
 | Approved active `faculty` | `/faculty/dashboard` |
 | Active `admin` | `/admin/dashboard` |
+
+---
+
+## 6. Phase 4 Implementation Status
+
+### 6.1 Session and token model
+* The browser signs in with the Firebase Web SDK and sends the Firebase ID token to `POST /api/v1/auth/session` over same-origin HTTPS (`credentials: same-origin`).
+* `firebase-admin` verifies the ID token with `verifyIdToken(token, true)` (revocation check), then issues a Firebase session cookie via `createSessionCookie(idToken, { expiresIn: 5 days })`.
+* The session cookie is stored as `eduspark_session` with `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=5 days`, and `Secure` in production. It is never stored in `localStorage` or another browser-readable store.
+* Every protected API route uses `authenticateRequest` (`src/server/auth/context.js`): `Authorization: Bearer <idToken>` is verified with `verifyIdToken`, otherwise the session cookie is verified with `verifySessionCookie(cookie, true)` (revocation check).
+* Every protected page uses `requirePageUser` (`src/server/auth/pageAuth.js`) against the same session cookie and trusted database role lookup.
+* `POST /api/v1/auth/logout` clears the cookie and revokes Firebase refresh tokens (`revokeRefreshTokens(uid)`) when the session is valid, so old sessions stop working.
+* Email verification is enforced before protected API access and page rendering (`email_verified === true` required). Account status is checked on every request from `profiles.account_status`; `suspended`, `deleted_requested`, `deleted` and non-active accounts are blocked with `403` and redirected to `/account-status`.
+
+### 6.2 Trusted role lookup and policies
+* Roles come only from active rows in `user_roles` joined to `roles` (`student`, `faculty`, `admin`). No request body or query accepts a role, `firebase_uid`, `profileId` or `account_status`.
+* Zod schemas use `.strict()` objects and reject extra fields such as `role` or `accountStatus` on sign-up, student registration, faculty request and admin decisions.
+* Policies in `src/server/policies/authPolicies.js` enforce: active verified profile, role checks (`assertAdmin`, `assertStudent`, `assertFacultyApproved`), and faculty assignment scope (`assertFacultyOfferingAccess` / `canAccessOffering` require an active `faculty_assignments` row for the requested `subject_offering_id`).
+* The server-only Supabase client (`src/server/supabase/adminClient.js`) reads `SUPABASE_SERVICE_ROLE_KEY` only on the server and throws a safe `ConfigurationError` when credentials are absent. No RLS policies were added; the Phase 3 deny-all baseline is unchanged.
+
+### 6.3 Faculty workflow
+* `POST /api/v1/auth/faculty-request` creates a `faculty_requests` row with `request_status = 'pending'`. It never creates a faculty role or faculty profile.
+* `GET /api/v1/admin/faculty-requests` and `PATCH /api/v1/admin/faculty-requests/[id]` are administrator-only. Approval creates/activates the profile, assigns `faculty` in `user_roles`, upserts an approved `faculty_profiles` row with `approved_by`/`approved_at`, updates the request, and writes `audit_logs` and `notifications`. Rejection requires a reason and also writes audit/notification records.
+* Pending or rejected faculty are blocked from `/faculty/*` pages (`/faculty-status`) and from `/api/v1/faculty/*` routes (`403 FACULTY_NOT_APPROVED`).
+* `POST /api/v1/admin/faculty-assignments` is administrator-only and rejects unapproved faculty profiles. `GET /api/v1/faculty/assignments` returns only the signed-in approved faculty member's own assignments.
+
+### 6.4 Implemented endpoints and pages
+* API: `POST /api/v1/auth/session`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/register-student`, `POST /api/v1/auth/faculty-request`, `GET /api/v1/admin/faculty-requests`, `PATCH /api/v1/admin/faculty-requests/[id]`, `POST /api/v1/admin/faculty-assignments`, `GET /api/v1/faculty/assignments`, `GET /api/v1/academics/structure`.
+* Pages: `/login`, `/register`, `/forgot-password`, `/verify-email`, `/faculty-request`, `/onboarding`, `/faculty-status`, `/account-status`, `/student/dashboard`, `/faculty/dashboard`, `/admin/dashboard`, `/admin/faculty-requests`.
+
+### 6.5 Verification note (honest limits)
+* Unit, integration, security and database tests run locally with Vitest/PGlite; Firebase Admin and Supabase calls are replaced by injected fakes in integration tests. No live Firebase project or Supabase project was connected, because no real credentials are present on this host.
+* Playwright tests start the local Next.js app and check UI rendering, client-side validation, protected-route redirects and unauthenticated API rejections without real credentials.

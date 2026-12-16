@@ -3,8 +3,8 @@
 **One Platform. Every Department. Every B.Tech Year.**  
 An integrated academic learning, student-support, and examination-preparation platform for B.Tech students (initial institution scope: **CMR Engineering College**).
 
-> **Current Project Stage:** Phase 3 complete — Supabase PostgreSQL database foundation is in place with 8 ordered SQL migrations, 47 approved domain tables + 2 Phase 3 support tables, strict deny-by-default RLS, and database tests.
-> The homepage is still a static introduction to the three core modules. Firebase Authentication, the Next.js API layer, Supabase runtime connection, payments, dashboards, and the three academic modules are **not** implemented yet (planned for later phases). No CMR academic data is seeded. No remote Supabase project was created or connected.
+> **Current Project Stage:** Phase 4 complete — Firebase Authentication and RBAC foundation is in place on top of the Phase 3 database foundation. Student sign-up, login, password recovery, email verification, HttpOnly session cookies, Firebase token/session verification, trusted Supabase role lookup, faculty request/approval workflow, faculty assignment restrictions, protected pages/API routes and auth tests are implemented.
+> Live Firebase Authentication and Supabase runtime calls require real credentials in `.env.local`; tests use injected fakes and do not connect to external services. The homepage remains a static introduction. Academic modules, payments and full dashboards are planned for later phases. No CMR academic data is seeded. No remote Supabase project was created or connected.
 
 ---
 
@@ -16,8 +16,9 @@ An integrated academic learning, student-support, and examination-preparation pl
 
 ---
 
-## Implemented Baseline (Phases 2.2–3)
+## Implemented Baseline (Phases 2.2–4)
 
+* **Authentication & RBAC (Phase 4)**: Firebase Web SDK client helpers (`src/lib/firebase/`) and server-only Firebase Admin verification (`src/server/firebase/admin.js`). Auth pages: `/login`, `/register`, `/forgot-password`, `/verify-email`, `/faculty-request`, `/onboarding`, `/faculty-status`, `/account-status`. Protected workspaces: `/student/dashboard`, `/faculty/dashboard`, `/admin/dashboard`, `/admin/faculty-requests`. API routes under `/api/v1/auth/*`, `/api/v1/admin/*`, `/api/v1/faculty/*` and `/api/v1/academics/structure`. Sessions use `firebase-admin` session cookies in an `HttpOnly`, `SameSite=Lax`, `Secure` (production) cookie. Roles and account status come only from Supabase `profiles`, `user_roles`, `faculty_profiles` and `faculty_assignments`; suspended/disabled accounts and unapproved faculty are blocked. See [docs/AUTH_AND_PERMISSIONS.md](./docs/AUTH_AND_PERMISSIONS.md) Section 6.
 * **Database foundation (Phase 3)**: `supabase/migrations/` contains ordered SQL for all 47 approved tables plus `important_question_set_items` and `resource_access_logs`. RLS is enabled on all 49 tables with zero policies; `anon`/`authenticated`/`PUBLIC` privileges are revoked. Firebase UIDs are text references with no `auth.users` FK. `supabase/seed.sql` inserts only the three system roles. See `supabase/README.md` and [docs/DATABASE_SCHEMA.md](./docs/DATABASE_SCHEMA.md) Section 6.
 * **Database tests**: `npm run db:validate` (static checks) and `npm run db:test` (migrations, constraints and RLS behavior in embedded real PostgreSQL through `@electric-sql/pglite`, dev-only). pgTAP definitions are in `supabase/tests/database/` for future `supabase test db` runs; Supabase CLI/Docker are not installed on this host.
 * **Framework**: Next.js `16.5.1` App Router (Turbopack) with React `19.3.1`, JavaScript only (no TypeScript).
@@ -33,7 +34,7 @@ An integrated academic learning, student-support, and examination-preparation pl
 
 ### Dependencies not yet installed (planned for later phases)
 
-`firebase`, `firebase-admin`, `@supabase/supabase-js`, `react-hook-form`, `@hookform/resolvers`, `shadcn/ui` (`components.json`), `lucide-react`, `recharts`. The finalized technical baseline below describes the target stack; only the "Implemented Baseline" list is installed today. `@electric-sql/pglite` is installed as a dev-only database test engine, not an application runtime dependency.
+`react-hook-form`, `@hookform/resolvers`, `shadcn/ui` (`components.json`), `lucide-react`, `recharts`. Phase 4 installed `firebase`, `firebase-admin` and `@supabase/supabase-js`. `@electric-sql/pglite` is installed as a dev-only database test engine, not an application runtime dependency.
 
 ---
 
@@ -104,4 +105,4 @@ An integrated academic learning, student-support, and examination-preparation pl
 
 ## Next Step
 
-Phase 4 — Firebase Authentication (student sign-up, email verification, login, reset and logout), only after Phase 3 review. Phase 3 database migrations were not applied to any remote Supabase project. Phase 4–16 features must follow the phased roadmap in [PROJECT_BLUEPRINT.md](./docs/PROJECT_BLUEPRINT.md).
+Phase 5 — Next.js API foundation and remaining protected module endpoints (the Phase 4 auth/API foundation is in place). Phase 3 database migrations were not applied to any remote Supabase project, and live Firebase/Supabase credentials are still required for real login and data persistence. Later features must follow the phased roadmap in [PROJECT_BLUEPRINT.md](./docs/PROJECT_BLUEPRINT.md).

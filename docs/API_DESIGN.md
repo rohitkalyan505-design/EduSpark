@@ -118,6 +118,25 @@ All endpoints return consistent, predictable JSON structures:
 
 ---
 
+## 2.9 Phase 4 Implemented Auth and Governance Endpoints
+
+| Method | Endpoint | Allowed Role | Phase 4 status | Purpose |
+| :--- | :--- | :--- | :---: | :--- |
+| `POST` | `/api/v1/auth/session` | Verified Firebase token (issuing session) | Implemented | Verifies Firebase ID token, rejects suspended/disabled accounts, sets HttpOnly session cookie, returns trusted role and next route |
+| `POST` | `/api/v1/auth/logout` | Session/Bearer (optional) | Implemented | Clears session cookie and revokes Firebase refresh tokens |
+| `GET` | `/api/v1/auth/me` | Authenticated verified profile | Implemented | Returns sanitized profile, role, academic placement and entitlement status |
+| `POST` | `/api/v1/auth/register-student` | Verified Firebase user without profile | Implemented | Creates `profiles` (`active`, `email_verified`), `user_roles (student)` and `student_profiles`; rejects client role/status fields |
+| `POST` | `/api/v1/auth/faculty-request` | Public or verified Firebase user | Implemented | Creates pending `faculty_requests`; self-approval is impossible |
+| `GET` | `/api/v1/admin/faculty-requests` | Admin | Implemented | Lists faculty requests, optional `?status=pending|approved|rejected` |
+| `PATCH` | `/api/v1/admin/faculty-requests/[id]` | Admin | Implemented | Approves (grants faculty role/profile, audit + notification) or rejects with required reason |
+| `POST` | `/api/v1/admin/faculty-assignments` | Admin | Implemented | Assigns approved faculty to a subject offering; rejects unapproved profiles |
+| `GET` | `/api/v1/faculty/assignments` | Approved faculty | Implemented | Returns only the signed-in faculty member's own assignments |
+| `GET` | `/api/v1/academics/structure` | Public | Implemented | Returns active institutions, departments, programmes, regulations, years, semesters; returns `503 SERVICE_NOT_CONFIGURED` when Supabase server config is missing |
+
+All implemented handlers return the standard envelope, use Zod `.strict()` validation, map database errors to safe codes (`400`/`404`/`409`/`503`) and never expose stack traces or credentials. `GET /api/v1/auth/me` returns `404 PROFILE_REQUIRED` for a verified user without a profile and `403 EMAIL_NOT_VERIFIED` / `403 ACCOUNT_SUSPENDED` / `403 ACCOUNT_DISABLED` for blocked states.
+
+---
+
 ## 3. Database Enforcement Notes (Phase 3)
 
 * **Server-only data access:** the API uses the server-only Supabase `service_role` client inside repositories. Browsers must not query Supabase tables directly. Phase 3 RLS has zero policies for `anon` and `authenticated`.
@@ -130,4 +149,4 @@ All endpoints return consistent, predictable JSON structures:
   * Library resource detail and signed-URL endpoints should insert `resource_access_logs` rows (`view` or `download`) for *Recently viewed* and *Download history*.
   * Important-question set responses should order items by `important_question_set_items.position`.
 * **Error handling:** database check/unique/FK errors must be mapped to safe API error envelopes without exposing SQL text. Return `409 Conflict` for duplicate unique values where appropriate and `400` for invalid state transitions.
-* **Not implemented in Phase 3:** the endpoints above remain specifications. No Route Handlers, Firebase verification code, or Supabase repositories exist yet.
+* **Phase 4 note:** the auth/session, admin faculty-request/faculty-assignment, faculty assignment list and academic structure endpoints are implemented. The remaining Phase 3/API catalogue endpoints are still specifications for later phases. Firebase token/session verification and trusted role lookup now exist in `src/server/`; live external credentials were not available on this host.

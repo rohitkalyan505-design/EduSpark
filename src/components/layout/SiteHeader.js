@@ -43,14 +43,20 @@ export default function SiteHeader() {
               {item.label}
             </a>
           ))}
+          <Link
+            href="/login"
+            className="text-sm font-medium text-slate-600 transition-colors hover:text-primary"
+          >
+            Login
+          </Link>
         </nav>
 
-        <a
-          href="#modules"
+        <Link
+          href="/register"
           className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59]"
         >
-          Explore Modules
-        </a>
+          Get Started
+        </Link>
       </div>
     </header>
   );

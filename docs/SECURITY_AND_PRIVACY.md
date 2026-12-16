@@ -11,7 +11,7 @@
 * **Controlled Secrets Management**:
   * Never commit `.env.local`, Firebase Admin private keys (`FIREBASE_PRIVATE_KEY`), or `SUPABASE_SERVICE_ROLE_KEY` to Git.
   * Provide `.env.example` with placeholder variable names only.
-* **Token & Session Lifecycle**: Verify Firebase ID tokens server-side with revocation checks; clear client/session state cleanly on logout and handle token expiry gracefully.
+* **Token & Session Lifecycle (Phase 4 implemented)**: Browser Firebase SDK signs in and posts the ID token to `POST /api/v1/auth/session`; `firebase-admin` verifies it with revocation checks and issues a 5-day Firebase session cookie stored as `eduspark_session` with `HttpOnly`, `SameSite=Lax`, `Secure` in production and `Path=/`. Protected API routes verify either the session cookie or `Authorization: Bearer <idToken>` with `checkRevoked = true`. No token is stored in `localStorage` or `sessionStorage`. Logout clears the cookie and revokes refresh tokens (`revokeRefreshTokens`). Email verification is required before protected access; suspended/disabled accounts are blocked on every request from trusted `profiles.account_status`. Zod `.strict()` rejects mass-assignment fields such as `role`, `accountStatus` and `firebaseUid`.
 
 ### 1.2 Backend & API Hardening
 * **Zod Validation Everywhere**: Reject unexpected fields (prevent mass-assignment of `role`, `account_status`, or `entitlement_status`).

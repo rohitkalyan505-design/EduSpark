@@ -73,4 +73,18 @@ Before advancing from any phase in [PROJECT_BLUEPRINT.md](./PROJECT_BLUEPRINT.md
 
 **RLS behavior test scope:** After migrations, test roles `anon` and `authenticated` have no table privileges. A separate probe role is granted table privileges but has no matching policy and is not the table owner; `SELECT` returns zero rows and `INSERT` is rejected. `service_role` with `BYPASSRLS` can read rows as designed.
 
-**Phase 4 note:** Firebase Authentication tests, API integration tests and application-level permission tests remain for Phases 4–5 and are not part of Phase 3.
+## 6. Phase 4 Authentication Testing Commands & Status
+
+| Command / suite | What it proves | Phase 4 status |
+| :--- | :--- | :--- |
+| `npm run test` (`tests/unit/authSchemas.test.js`) | Zod `.strict()` validation, password rules, rejection of client role/status fields, faculty decision validation | **PASSED** |
+| `npm run test` (`tests/unit/authPolicies.test.js`) | Role priority, verified/active guards, suspended/disabled blocks, unapproved faculty blocks, faculty assignment scope, redirect matrix, context sanitization | **PASSED** |
+| `npm run test` (`tests/unit/sessionCookies.test.js`, `firebaseConfig.test.js`) | HttpOnly/Secure/SameSite cookie flags, clearing cookie, Firebase public/Admin config guards, private key newline normalization, Supabase config guard | **PASSED** |
+| `npm run test` (`tests/integration/authFlow.test.js`, `adminFaculty.test.js`) | Route-handler flow with injected fake Firebase/repository: session creation, suspended/unverified rejection, `/me`, student registration mapping, logout revocation, faculty request → admin approval/rejection, faculty assignment restrictions | **PASSED** |
+| `npm run test` (`tests/security/securityBoundaries.test.js`) | No `localStorage`/`sessionStorage`, no server secrets in client files, no server imports in Client Components, no public admin registration, no Supabase Auth, no committed credentials | **PASSED** |
+| `npm run test:e2e` (`tests/e2e/auth.spec.js`) | Auth pages render, client-side validation, protected pages redirect to `/login`, unauthenticated API calls return 401 | **PASSED** (see final Phase 4 verification note) |
+| `npm run db:validate`, `npm run db:test` | Phase 3 database schema and RLS regression (49 tables) | **PASSED** |
+
+**Phase 4 credential note:** Integration tests use injected fake Firebase/repository dependencies. They do **not** prove a live Firebase project or live Supabase connection. Real login, session cookie issuance and profile persistence require real `.env.local` credentials and applied migrations.
+
+**Remaining Phase 5 note:** Non-auth module endpoints and full assessment/planner/payment tests remain for later phases.
