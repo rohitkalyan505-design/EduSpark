@@ -55,3 +55,22 @@ export async function listActiveAcademicStructure(client) {
     semesters: unwrap(semesters) || [],
   };
 }
+
+/**
+ * Returns subject offering summary rows for the supplied ids. Used by the
+ * faculty dashboard to display only assigned offerings, with catalog labels.
+ * @param {string[]} offeringIds
+ * @param {any} [client]
+ */
+export async function listSubjectOfferingSummariesByIds(offeringIds, client) {
+  const ids = [...new Set((offeringIds || []).filter(Boolean))];
+  if (ids.length === 0) return [];
+  const db = client || getSupabaseAdminClient();
+  const { data, error } = await db
+    .from("subject_offerings")
+    .select(
+      "id, is_active, subjects ( subject_code, name ), departments ( code, name ), academic_programs ( code, name ), regulations ( code, name ), academic_years ( year_number, label ), semesters ( semester_number, label )"
+    )
+    .in("id", ids);
+  return unwrap({ data, error }) || [];
+}

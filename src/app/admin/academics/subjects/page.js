@@ -19,6 +19,7 @@ export default async function AdminSubjectsPage() {
       description="Manage subjects with their owning department and institution. Subject codes are unique within an institution. The current schema has no subject description column, so none is invented here."
       active="/admin/academics/subjects"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="subject" />
     </AdminAcademicShell>

@@ -103,6 +103,16 @@ See [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) Section 6 for the full inventory,
 * **Caching:** administrator catalog responses use `Cache-Control: no-store`; counts and lists are read from the database rather than cached. No cache invalidation dependency on unrelated student/faculty state was introduced.
 * **Schema:** no Phase 3 migration was changed and no table was added. Phase 5 works with the existing columns and constraints, including tables that have no `is_active` or `updated_at` column.
 
+### 3.5 Phase 6 Website, Shell and Dashboard Layer
+
+* **Public layout:** `SiteHeader` (client component) and `SiteFooter` are shared across public pages. `PublicPageShell` provides the consistent hero/header/footer layout for `/about`, `/features`, `/how-it-works`, `/departments`, `/pricing`, `/contact` and `/legal`. The homepage at `/` uses the same header/footer and the approved light-theme token palette.
+* **Authenticated shell:** `WorkspaceShell` receives the trusted role, active path, user name and email from server pages. It renders the fixed desktop sidebar, mobile drawer (`WorkspaceMobileMenu`), role navigation (`WorkspaceNavList`), trusted profile summary and the existing secure `LogoutButton`. Permissions are never derived from browser state.
+* **Navigation model:** `src/lib/navigation/workspaceNavigation.js` contains pure role navigation data. Enabled items only point to implemented routes; future modules use `enabled: false`, `href: null` and a short description. Students never see faculty/admin links; faculty never see admin links.
+* **Page authorization:** `src/server/auth/pageAccess.js` provides the pure evaluator `evaluatePageUserAccess(context, options)`, used by `requirePageUser` in `src/server/auth/pageAuth.js`. It preserves the existing server redirect behavior for unauthenticated, unverified, missing-profile, suspended/disabled, wrong-role and unapproved-faculty states. Every protected dashboard and Phase 5 admin page still calls `requirePageUser` server-side.
+* **Dashboard view models:** `src/lib/dashboard/dashboardView.js` maps trusted raw student/faculty profiles and catalog rows (including snake_case fields) into readable view data. `buildStudentAcademicContext` and `buildFacultyContext` show honest unavailable/empty notices. `buildFacultyDashboardView` uses only real `faculty_assignments` rows and `listSubjectOfferingSummariesByIds` summaries from `academicRepository`. No marks, CGPA, attendance, assessments, study hours or other invented data are produced.
+* **Admin integration:** the administrator dashboard, faculty request page and all 11 `/admin/academics/*` pages keep their Phase 5 functions and now pass trusted role/user/path data to the shared shell. `AdminAcademicShell` retains the in-page academic navigation.
+* **Caching:** public pages are static where possible; authenticated dashboard pages remain dynamic (partial prerender) and must not be cached across users. No database migrations, RLS policies, auth providers or dependencies were added in Phase 6.
+
 ---
 
 ## 4. Storage Architecture & Document Delivery

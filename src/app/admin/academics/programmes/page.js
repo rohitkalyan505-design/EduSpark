@@ -19,6 +19,7 @@ export default async function AdminProgrammesPage() {
       description="Manage programmes offered by an institution. The schema supports more than B.Tech; set each programme's actual duration in years."
       active="/admin/academics/programmes"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="academicProgram" />
     </AdminAcademicShell>

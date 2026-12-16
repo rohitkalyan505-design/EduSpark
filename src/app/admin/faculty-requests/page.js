@@ -19,7 +19,10 @@ export default async function AdminFacultyRequestsPage() {
     <WorkspaceShell
       title="Faculty access requests"
       roleLabel="Admin Workspace"
+      role="admin"
+      activePath="/admin/faculty-requests"
       userEmail={context.profile.email}
+      userName={context.profile.full_name}
     >
       <AdminFacultyRequestsPanel />
     </WorkspaceShell>

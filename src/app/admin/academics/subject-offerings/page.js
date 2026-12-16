@@ -19,6 +19,7 @@ export default async function AdminSubjectOfferingsPage() {
       description="Connect a subject to its department, programme, regulation, academic year and semester. Cross-institution and mismatched academic relationships are rejected by the server."
       active="/admin/academics/subject-offerings"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="subjectOffering" />
     </AdminAcademicShell>

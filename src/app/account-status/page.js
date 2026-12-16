@@ -33,6 +33,7 @@ export default async function AccountStatusPage() {
       title="Account status"
       roleLabel="Account Access"
       userEmail={context.profile?.email || context.email || undefined}
+      userName={context.profile?.full_name || undefined}
     >
       <div className="max-w-xl rounded-xl border border-red-200 bg-red-50 p-6">
         <span className="inline-flex rounded-md bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800 uppercase">

@@ -258,8 +258,8 @@ Every phase follows the strict engineering loop: **Plan → Implement → Test �
 | **3** | Database Foundation | Versioned Supabase SQL migrations for all 47 tables, indexes, constraints & schema tests |
 | **4** | Firebase Authentication | Verified student sign-up, email verification, login, reset & logout |
 | **5** | Academic Master Data Management & Admin Foundation (implemented) | Existing Phase 3 ten-table hierarchy managed by active administrators through guarded `/api/v1/admin/academics/*` APIs and `/admin/academics/*` pages, with relationship validation, real overview counts, search/filter/pagination and audit logging. The Phase 4 RBAC layer supplies trusted authorization. |
-| **6** | Next phase (not started) | Continue the remaining roadmap from Phase 6 onward; no Phase 6 work is included in Phase 5. |
-| **7** | Public Website & Dashboard Shells | Responsive light-theme public pages & role-specific navigation layouts |
+| **6** | Core Website Experience, Application Shell & Role-Based Dashboards (implemented) | Public informational pages, responsive header/footer, shared authenticated workspace shell, role navigation, secure logout, student/faculty dashboard foundations, administrator shell integration and Phase 6 tests/documentation. |
+| **7** | Next phase (not started) | Continue the remaining roadmap from Phase 7 onward; no Phase 7 work is included in Phase 6. |
 | **8** | Examination Library (Module 1) | Search, filters, private Storage upload/signed-URL download, Q&A & Admin approval workflow |
 | **9** | Assessments | Topic-wise & mock assessments with verified scoring |
 | **10** | Early-Support Engine (Module 2) | Deterministic topic performance, mistake analysis & recommendations |

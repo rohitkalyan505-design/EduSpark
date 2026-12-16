@@ -3,20 +3,24 @@ import AdminAcademicNav from "@/components/layout/AdminAcademicNav";
 
 /**
  * Page shell for administrator academic master data management.
- * @param {{ title: string, description?: string, active: string, userEmail?: string, children: import("react").ReactNode }} props
+ * @param {{ title: string, description?: string, active: string, userEmail?: string, userName?: string, children: import("react").ReactNode }} props
  */
 export default function AdminAcademicShell({
   title,
   description,
   active,
   userEmail,
+  userName,
   children,
 }) {
   return (
     <WorkspaceShell
       title={title}
       roleLabel="Admin Workspace · Academic Management"
+      role="admin"
+      activePath={active}
       userEmail={userEmail}
+      userName={userName}
       wide
     >
       <div className="space-y-6">

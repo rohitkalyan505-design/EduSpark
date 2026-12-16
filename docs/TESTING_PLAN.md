@@ -102,3 +102,18 @@ Before advancing from any phase in [PROJECT_BLUEPRINT.md](./PROJECT_BLUEPRINT.md
 **Phase 5 credential note:** Integration tests use an in-memory Supabase repository fake (`tests/integration/helpers/fakeAcademicRepo.js`). They do not prove live Supabase queries, transaction behavior, or a live Firebase login. No fake CMR academic rows are inserted into migrations, seed SQL or a real database. The existing `tests/database/schemaAndSecurity.test.js` hook timeout was raised to 60 seconds for this Windows host to avoid PGlite startup timeouts under parallel Vitest load; no assertion was changed or removed.
 
 **Remaining later-phase note:** Student/faculty academic module UI, assessments, planner, payments and live external-service verification remain for later phases.
+
+## 8. Phase 6 Website, Shell and Dashboard Testing Commands & Status
+
+| Command / suite | What it proves | Phase 6 status |
+| :--- | :--- | :--- |
+| `npm run test` (`tests/unit/workspaceNavigation.test.js`) | Role navigation definitions, only implemented links enabled, future items disabled with descriptions, student/faculty nav contains no cross-role routes, active key resolution | **PASSED** |
+| `npm run test` (`tests/unit/dashboardView.test.js`) | Raw snake_case student/faculty context mapping, catalog labels, empty/error notices, real faculty assignment mapping, offering details unavailable state, no fabricated metrics | **PASSED** |
+| `npm run test` (`tests/unit/pageAccess.test.js`) | Pure page access evaluator: unauthenticated, unverified, missing profile, suspended/deleted, role mismatch, approved/unapproved faculty and admin guards | **PASSED** |
+| `npm run test` (`tests/security/phase6DashboardSecurity.test.js`) | Server role guards on dashboards, admin guard on all academic pages, secure logout usage, no server imports in new client navigation components, no role switching | **PASSED** |
+| `npm run test:e2e` (`tests/e2e/website.spec.js` + existing suites) | All public pages load, header/footer navigation works, homepage CTAs lead to features/login/register, mobile menu opens/navigates, additional protected routes redirect to `/login`, existing homepage/auth/admin tests still pass | **PASSED** for unauthenticated/public flows; authenticated dashboard browser tests are not possible without live credentials |
+| `npm run lint` | ESLint clean including custom server-in-client boundary rule | **PASSED** |
+| `npm run build` | Production build compiles all public/auth/dashboard/admin pages and existing APIs | **PASSED** |
+| `npm run db:validate`, `npm run db:test` | Existing schema, constraints, audit immutability and RLS unchanged | **PASSED** |
+
+**Phase 6 credential note:** Dashboard view models and page access are tested with pure functions and static security checks. The authenticated dashboard pages themselves were not rendered in Playwright against real Firebase/Supabase because no live credentials exist on this host. No fake authentication bypass or test-only backdoor was added. Responsive checks cover the public mobile navigation at 390×844; authenticated workspace drawer behavior on mobile/tablet was not browser-tested without credentials.

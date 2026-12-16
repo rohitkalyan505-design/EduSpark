@@ -19,6 +19,7 @@ export default async function AdminAcademicYearsPage() {
       description="Manage year levels for each academic programme. The schema limits year numbers to 1–4 and the year number cannot exceed the programme duration."
       active="/admin/academics/academic-years"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="academicYear" />
     </AdminAcademicShell>

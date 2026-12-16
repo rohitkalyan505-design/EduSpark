@@ -19,6 +19,7 @@ export default async function AdminRegulationsPage() {
       description="Manage curriculum regulations for an institution and academic programme. A regulation must belong to the same institution as its programme."
       active="/admin/academics/regulations"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="regulation" />
     </AdminAcademicShell>

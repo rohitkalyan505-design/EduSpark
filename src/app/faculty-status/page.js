@@ -34,6 +34,7 @@ export default async function FacultyStatusPage() {
       title="Faculty access status"
       roleLabel="Faculty Access"
       userEmail={context.email || undefined}
+      userName={context.fullName || context.profile?.full_name || undefined}
     >
       <div className="max-w-xl rounded-xl border border-border-subtle bg-background p-6 shadow-xs">
         <span className="inline-flex rounded-md bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent uppercase">

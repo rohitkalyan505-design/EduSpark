@@ -19,6 +19,7 @@ export default async function AdminDepartmentsPage() {
       description="Manage departments inside each institution. Department codes are unique within their institution, and departments must belong to an existing institution."
       active="/admin/academics/departments"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="department" />
     </AdminAcademicShell>

@@ -191,3 +191,27 @@ All endpoints below require an authenticated, active administrator (`assertAdmin
   * Important-question set responses should order items by `important_question_set_items.position`.
 * **Error handling:** database check/unique/FK errors must be mapped to safe API error envelopes without exposing SQL text. Return `409 Conflict` for duplicate unique values where appropriate and `400` for invalid state transitions.
 * **Phase 4 note:** the auth/session, admin faculty-request/faculty-assignment, faculty assignment list and academic structure endpoints are implemented. The remaining Phase 3/API catalogue endpoints are still specifications for later phases. Firebase token/session verification and trusted role lookup now exist in `src/server/`; live external credentials were not available on this host.
+
+---
+
+## 4. Phase 6 Implemented Pages and Routes (No New API Endpoints)
+
+Phase 6 adds server-rendered public pages and extends dashboard pages. It does not add or change API endpoints or response contracts.
+
+| Route | Access | Purpose |
+| :--- | :--- | :--- |
+| `/` | Public | Homepage with modules, six-step journey, coverage, proposed pricing, FAQ and footer |
+| `/about` | Public | Purpose, planned modules, current stage and CMR scope note |
+| `/features` | Public | Planned modules plus available/not-yet-available foundations |
+| `/how-it-works` | Public | Six-step journey with explicit availability status per step |
+| `/departments` | Public | Dynamic academic hierarchy and B.Tech years 1–4 / semesters 1–8 without invented data |
+| `/pricing` | Public | Proposed ₹59 one-time price, no subscription, payments not enabled |
+| `/contact` | Public | Working help routes; support form not active yet |
+| `/legal` | Public | Plain-language privacy (`#privacy`) and terms (`#terms`) sections |
+| `/student/dashboard` | Active student | Trusted academic context, access status and coming-soon modules |
+| `/faculty/dashboard` | Approved faculty | Trusted profile, real assigned offerings and coming-soon tools |
+| `/admin/dashboard` | Active admin | Existing admin links plus planned-module note |
+| `/admin/faculty-requests`, `/admin/academics/*` | Active admin | Existing Phase 5 pages using the shared shell |
+
+* **APIs:** `GET /api/v1/academics/structure` remains the read-only active catalog source for student context. Faculty dashboard uses server-side repository queries (`faculty_assignments` plus `subject_offerings` summaries) after `requirePageUser`; it does not expose a new client API.
+* **Auth pages:** `/login`, `/register`, `/forgot-password`, `/verify-email`, `/faculty-request`, `/onboarding`, `/faculty-status` and `/account-status` are unchanged in contract.

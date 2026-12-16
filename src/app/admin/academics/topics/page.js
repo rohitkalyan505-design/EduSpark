@@ -19,6 +19,7 @@ export default async function AdminTopicsPage() {
       description="Manage ordered topics inside each syllabus unit. Topic order is unique within each unit."
       active="/admin/academics/topics"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="topic" />
     </AdminAcademicShell>

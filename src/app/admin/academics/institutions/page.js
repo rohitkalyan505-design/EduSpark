@@ -19,6 +19,7 @@ export default async function AdminInstitutionsPage() {
       description="Create and maintain institutions. No institution is preloaded by migrations; CMR Engineering College must be entered deliberately by an administrator."
       active="/admin/academics/institutions"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="institution" />
     </AdminAcademicShell>

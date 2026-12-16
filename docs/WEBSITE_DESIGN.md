@@ -104,3 +104,15 @@
 * **Desktop (`>= 1024px`)**: Fixed left sidebar (`#F3F5F9` surface) + top utility header (`#FFFFFF`) + scrollable main workspace.
 * **Tablet (`768px–1023px`)**: Collapsible sidebar drawer + compact top bar.
 * **Mobile (`< 768px`)**: Slide-over navigation drawer, single-column stacked cards, touch-friendly filters and assessment controls.
+
+---
+
+## 5. Phase 6 Implementation Status
+
+* **Public routes implemented:** `/`, `/about`, `/features`, `/how-it-works`, `/departments`, `/pricing`, `/contact`, `/legal`. Public pages share `SiteHeader`, `SiteFooter` and `PublicPageShell`. The header and footer link only to working routes. Anchor links `/legal#privacy` and `/legal#terms` resolve to the two legal sections.
+* **Homepage sections implemented:** header, hero, three planned module cards, six-step how-it-works, department/year coverage, proposed ₹59 pricing with a “payments not enabled” note, FAQ and footer. Planned modules carry “Planned module” / “Coming soon” labels; no statistics, endorsements or CMR catalog data are fabricated.
+* **Shared workspace shell:** `WorkspaceShell` renders the fixed desktop sidebar, top header, trusted user name/email, role label and secure `LogoutButton`. `WorkspaceMobileMenu` provides an accessible drawer below `1024px`; `WorkspaceNavList` renders enabled links and disabled “Soon” items with descriptions.
+* **Role navigation:** Navigation definitions live in `src/lib/navigation/workspaceNavigation.js`. Only implemented links are enabled: student `/student/dashboard`; faculty `/faculty/dashboard`; admin `/admin/dashboard`, `/admin/academics` and `/admin/faculty-requests`. Future items have `href: null` and `enabled: false`.
+* **Dashboard foundations:** Student and faculty pages show trusted data from server guards and catalog queries only. The faculty assignment list uses real `faculty_assignments` rows and matching offering summaries. Missing or failed loads show empty/error states. No marks, CGPA, attendance, exams, scores or study hours are invented.
+* **Admin integration:** The administrator dashboard and all 11 `/admin/academics/*` pages keep their Phase 5 functionality while using the shared shell and navigation.
+* **Known visual note:** `lucide-react` and `shadcn/ui` are still not installed. Phase 6 uses text labels, CSS cards and inline styling with the documented navy/white/purple token palette and no new dependencies.

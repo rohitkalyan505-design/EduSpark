@@ -19,6 +19,7 @@ export default async function AdminSyllabusUnitsPage() {
       description="Manage ordered units for a subject offering. Unit numbers are unique within each subject offering."
       active="/admin/academics/syllabus-units"
       userEmail={state.context.profile.email}
+      userName={state.context.profile.full_name}
     >
       <AcademicManagerPanel entityKey="syllabusUnit" />
     </AdminAcademicShell>

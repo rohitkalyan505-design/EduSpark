@@ -108,3 +108,13 @@ Student sees active access status
 * **Audit immutability:** academic create/update/status actions append to `audit_logs`. The Phase 3 `audit_logs_prevent_update_delete` trigger remains unchanged, so audit rows cannot be updated or deleted.
 * **No fake institutional data:** no CMR institution, department, programme, regulation, subject, unit or topic is seeded or inserted by Phase 5 code. Empty states are shown until an administrator enters authorized data.
 * **Static checks:** `tests/security/academicAdminSecurity.test.js` verifies thin route wrappers, `assertAdmin` coverage per service export, and no server/secret imports in academic client components. Integration tests verify unauthorized and cross-institution rejection with an in-memory repository fake.
+
+## 8. Phase 6 Website and Dashboard Security Review
+
+* **Protected pages:** every student, faculty and admin dashboard keeps a server-side `requirePageUser` guard with explicit `allowedRoles`. Suspended/disabled accounts, unapproved faculty and cross-role URL changes remain blocked through the pure `evaluatePageUserAccess` evaluator.
+* **No client-only authorization:** the shared `WorkspaceShell` and mobile drawer show navigation only. They do not decide permissions, and no role/status is read from query parameters, local storage or session storage.
+* **Safe logout:** desktop and mobile shells use the existing `LogoutButton` and `POST /api/v1/auth/logout`; no new token storage or auth provider was added.
+* **Trusted dashboard data:** student context is mapped from raw server profile/catalog rows; faculty assignments are fetched only for the signed-in faculty profile. Missing or failed loads show honest empty/error notices. No student marks, CGPA, attendance, exam schedules, scores or activity records are fabricated.
+* **Public content honesty:** public pages label proposed modules as planned/coming soon and state that payments are not enabled, CMR adoption is not claimed, and CMR catalog data is not preloaded.
+* **Client boundary checks:** `tests/security/phase6DashboardSecurity.test.js` verifies server role guards, admin academic guards, secure logout usage, no server imports in new client navigation components and no role-switching query behavior.
+* **Live limit:** authenticated browser/dashboard security is verified by unit/security tests, not live-service Playwright tests, because no real Firebase/Supabase credentials are present.
