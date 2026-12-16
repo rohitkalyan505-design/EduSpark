@@ -3,8 +3,8 @@
 **One Platform. Every Department. Every B.Tech Year.**  
 An integrated academic learning, student-support, and examination-preparation platform for B.Tech students (initial institution scope: **CMR Engineering College**).
 
-> **Current Project Stage:** Phase 6.1 complete — Visual Review, UX Refinement & Integration Readiness applied to the Phase 6 website, shell and dashboards. The public website now includes `/`, `/about`, `/features`, `/how-it-works`, `/departments`, `/pricing`, `/contact` and `/legal`; the shared authenticated shell provides responsive role navigation and logout; student, faculty and administrator dashboard foundations use trusted data and clearly labelled coming-soon modules. All Phase 5 administrator academic pages remain available and protected.
-> Live Firebase Authentication and Supabase runtime calls require real credentials in `.env.local`; tests use injected fakes and do not connect to external services. The academic catalog is empty by default and no CMR academic data is seeded. The three learning modules, payments and Phase 7 features are not started. No remote Supabase project was created or connected.
+> **Current Project Stage:** Phase 6.2 Stage A complete — Infrastructure Bootstrap, Firebase Setup, Supabase Setup and Live Integration Readiness preparation. Setup guides, environment documentation, migration readiness, secure administrator provisioning, and security review notes were added. Stage B requires the user to create real Firebase and Supabase projects and configure `.env.local` locally. No remote Supabase project was created or connected. The public website, shared authenticated shell, student, faculty and administrator dashboard foundations, and all Phase 5 administrator academic pages remain available and protected.
+> Live Firebase Authentication and Supabase runtime calls require real credentials in `.env.local`; tests use injected fakes and do not connect to external services. The academic catalog is empty by default and no CMR academic data is seeded. The three learning modules, payments and Phase 7 features are not started.
 
 ---
 
@@ -85,6 +85,12 @@ An integrated academic learning, student-support, and examination-preparation pl
 | [DECISION_LOG.md](./docs/DECISION_LOG.md) | Finalized decisions register, resolved contradictions & open stakeholder items |
 | [PHASE_6_1_AUDIT_REPORT.md](./docs/PHASE_6_1_AUDIT_REPORT.md) | Phase 6.1 audit findings |
 | [PHASE_6_1_IMPLEMENTATION_REPORT.md](./docs/PHASE_6_1_IMPLEMENTATION_REPORT.md) | Phase 6.1 implementation report |
+| [PHASE_6_2_INFRASTRUCTURE_AUDIT.md](./docs/PHASE_6_2_INFRASTRUCTURE_AUDIT.md) | Phase 6.2 infrastructure audit |
+| [FIREBASE_SETUP.md](./docs/FIREBASE_SETUP.md) | Firebase project setup guide |
+| [SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md) | Supabase project setup guide |
+| [ENVIRONMENT_SETUP.md](./docs/ENVIRONMENT_SETUP.md) | Local environment configuration guide |
+| [PHASE_6_2_DATABASE_DEPLOYMENT_PLAN.md](./docs/PHASE_6_2_DATABASE_DEPLOYMENT_PLAN.md) | Database migration deployment plan |
+| [PHASE_6_2_IMPLEMENTATION_REPORT.md](./docs/PHASE_6_2_IMPLEMENTATION_REPORT.md) | Phase 6.2 Stage A implementation report |
 | [supabase/README.md](./supabase/README.md) | Database folder layout, migration order, RLS model and local validation workflow |
 
 ---
@@ -109,4 +115,4 @@ An integrated academic learning, student-support, and examination-preparation pl
 
 ## Next Step
 
-Phases 1–6 are complete. Phase 7 has not been started. Phase 3 database migrations were not applied to any remote Supabase project, and live Firebase/Supabase credentials are still required for real login and data persistence. Authorized CMR academic data must be entered through the administrator pages after credentials are configured. The Examination Preparation Library, Early-Support Engine, Study Planner and payments remain future milestones. Later features must follow the phased roadmap in [PROJECT_BLUEPRINT.md](./docs/PROJECT_BLUEPRINT.md).
+Phases 1–6 are complete. Phase 6.2 Stage A is complete. Phase 7 has not been started. Phase 3 database migrations were not applied to any remote Supabase project, and live Firebase/Supabase credentials are still required for real login and data persistence. The next action is for the user to create the Firebase and Supabase projects and configure `.env.local` locally, then request Stage B. Authorized CMR academic data must be entered through the administrator pages after credentials are configured. The Examination Preparation Library, Early-Support Engine, Study Planner and payments remain future milestones. Later features must follow the phased roadmap in [PROJECT_BLUEPRINT.md](./docs/PROJECT_BLUEPRINT.md).
