@@ -209,7 +209,7 @@ export default function AdminFacultyRequestsPanel() {
                       type="button"
                       disabled={busyId === request.id}
                       onClick={() => reviewRequest(request, "approve")}
-                      className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] disabled:opacity-60"
+                      className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
                     >
                       Approve faculty access
                     </button>

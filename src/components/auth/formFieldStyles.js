@@ -6,6 +6,6 @@ export const inputClass =
 export const errorTextClass = "mt-1.5 text-xs font-medium text-red-700";
 
 export const buttonClass =
-  "inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
 
 export const linkClass = "font-semibold text-accent underline-offset-4 hover:underline";

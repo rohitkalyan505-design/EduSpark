@@ -133,7 +133,7 @@ export default function AcademicOverviewPanel() {
           </p>
           <Link
             href="/admin/academics/institutions"
-            className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-[#122e59]"
+            className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
           >
             Go to Institutions
           </Link>

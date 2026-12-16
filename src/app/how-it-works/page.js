@@ -80,7 +80,7 @@ export default function HowItWorksPage() {
       <div className="mt-10 flex flex-wrap gap-3">
         <Link
           href="/register"
-          className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Start with student registration
         </Link>

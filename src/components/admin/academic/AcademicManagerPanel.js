@@ -505,7 +505,7 @@ export default function AcademicManagerPanel({ entityKey }) {
           <button
             type="submit"
             disabled={loading}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] disabled:opacity-60"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             Apply filters
           </button>
@@ -520,7 +520,7 @@ export default function AcademicManagerPanel({ entityKey }) {
           <button
             type="button"
             onClick={openCreateForm}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground transition-colors hover:bg-[#6645a0]"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
           >
             New {config.entityLabel}
           </button>
@@ -679,7 +679,7 @@ export default function AcademicManagerPanel({ entityKey }) {
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] disabled:opacity-60"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
                 {busy ? "Saving..." : editing ? "Save changes" : `Create ${config.entityLabel}`}
               </button>
@@ -764,7 +764,7 @@ export default function AcademicManagerPanel({ entityKey }) {
                 <button
                   type="button"
                   onClick={openCreateForm}
-                  className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-[#122e59]"
+                  className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
                 >
                   Create the first {config.entityLabel}
                 </button>

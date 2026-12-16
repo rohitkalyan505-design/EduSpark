@@ -89,7 +89,13 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
 
-      <main className="flex-1">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary focus:shadow"
+      >
+        Skip to main content
+      </a>
+      <main id="main-content" className="flex-1">
         <section
           id="overview"
           className="border-b border-border-subtle bg-background py-16 sm:py-24"
@@ -115,7 +121,7 @@ export default function HomePage() {
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
                   href="/register"
-                  className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   Create student account
                 </Link>
@@ -293,7 +299,7 @@ export default function HomePage() {
                 <div className="mt-5 flex flex-wrap gap-3">
                   <Link
                     href="/register"
-                    className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     Create student account
                   </Link>

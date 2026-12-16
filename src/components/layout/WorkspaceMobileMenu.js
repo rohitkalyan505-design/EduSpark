@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import LogoutButton from "@/components/auth/LogoutButton";
 import WorkspaceNavList from "@/components/layout/WorkspaceNavList";
@@ -17,6 +17,9 @@ export default function WorkspaceMobileMenu({
   activeKey,
 }) {
   const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef(null);
+  const closeButtonRef = useRef(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -24,12 +27,32 @@ export default function WorkspaceMobileMenu({
       if (event.key === "Escape") setOpen(false);
     }
     document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    // Move focus into the drawer for keyboard users.
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 0);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      window.clearTimeout(focusTimer);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      wasOpenRef.current = true;
+      return;
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      // Restore focus to the trigger when the drawer closes.
+      menuButtonRef.current?.focus();
+    }
   }, [open]);
 
   return (
     <div className="lg:hidden">
       <button
+        ref={menuButtonRef}
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={open}
@@ -67,6 +90,7 @@ export default function WorkspaceMobileMenu({
                 <span className="text-base font-bold text-primary">EduSpark</span>
               </Link>
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={() => setOpen(false)}
                 className="rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs font-semibold text-primary hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"

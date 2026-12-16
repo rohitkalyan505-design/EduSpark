@@ -79,7 +79,7 @@ export default function SiteHeader() {
           </Link>
           <Link
             href="/register"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Get Started
           </Link>
@@ -88,7 +88,7 @@ export default function SiteHeader() {
         <div className="flex items-center gap-2 lg:hidden">
           <Link
             href="/register"
-            className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm"
+            className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm"
           >
             Get Started
           </Link>

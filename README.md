@@ -3,7 +3,7 @@
 **One Platform. Every Department. Every B.Tech Year.**  
 An integrated academic learning, student-support, and examination-preparation platform for B.Tech students (initial institution scope: **CMR Engineering College**).
 
-> **Current Project Stage:** Phase 6 complete — Core Website Experience, Application Shell and Role-Based Dashboards. The public website now includes `/`, `/about`, `/features`, `/how-it-works`, `/departments`, `/pricing`, `/contact` and `/legal`; the shared authenticated shell provides responsive role navigation and logout; student, faculty and administrator dashboard foundations use trusted data and clearly labelled coming-soon modules. All Phase 5 administrator academic pages remain available and protected.
+> **Current Project Stage:** Phase 6.1 complete — Visual Review, UX Refinement & Integration Readiness applied to the Phase 6 website, shell and dashboards. The public website now includes `/`, `/about`, `/features`, `/how-it-works`, `/departments`, `/pricing`, `/contact` and `/legal`; the shared authenticated shell provides responsive role navigation and logout; student, faculty and administrator dashboard foundations use trusted data and clearly labelled coming-soon modules. All Phase 5 administrator academic pages remain available and protected.
 > Live Firebase Authentication and Supabase runtime calls require real credentials in `.env.local`; tests use injected fakes and do not connect to external services. The academic catalog is empty by default and no CMR academic data is seeded. The three learning modules, payments and Phase 7 features are not started. No remote Supabase project was created or connected.
 
 ---
@@ -83,6 +83,8 @@ An integrated academic learning, student-support, and examination-preparation pl
 | [TESTING_PLAN.md](./docs/TESTING_PLAN.md) | 13 test categories, Vitest/Playwright strategy & mandatory release acceptance criteria |
 | [DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md) | Free-tier limits, Vercel Hobby commercial warning, env vars, backup & rollback guide |
 | [DECISION_LOG.md](./docs/DECISION_LOG.md) | Finalized decisions register, resolved contradictions & open stakeholder items |
+| [PHASE_6_1_AUDIT_REPORT.md](./docs/PHASE_6_1_AUDIT_REPORT.md) | Phase 6.1 audit findings |
+| [PHASE_6_1_IMPLEMENTATION_REPORT.md](./docs/PHASE_6_1_IMPLEMENTATION_REPORT.md) | Phase 6.1 implementation report |
 | [supabase/README.md](./supabase/README.md) | Database folder layout, migration order, RLS model and local validation workflow |
 
 ---

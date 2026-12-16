@@ -32,7 +32,7 @@ export default function NotFound() {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
               href="/"
-              className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Go to Homepage
             </Link>

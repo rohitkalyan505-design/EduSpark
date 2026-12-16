@@ -117,7 +117,14 @@ export default function WorkspaceShell({
           </div>
         </header>
 
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary focus:shadow"
+        >
+          Skip to main content
+        </a>
         <main
+          id="main-content"
           className={`mx-auto w-full ${wide ? "max-w-7xl" : "max-w-6xl"} flex-1 px-4 py-8 sm:px-6 lg:px-8`}
         >
           <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-3xl">{title}</h1>

@@ -4,22 +4,31 @@
   --background: #ffffff;
   --foreground: #0f172a;
   --primary: #173b70;
+  --primary-hover: #122e59;
   --primary-foreground: #ffffff;
   --accent: #7955b8;
+  --accent-hover: #6645a0;
   --accent-foreground: #ffffff;
   --secondary-surface: #f3f5f9;
   --border-subtle: #e2e8f0;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+  --focus-ring: #173b70;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-surface: var(--secondary-surface);
   --color-border-subtle: var(--border-subtle);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
@@ -32,4 +41,18 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

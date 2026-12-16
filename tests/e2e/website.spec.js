@@ -77,6 +77,20 @@ test.describe("Phase 6 public website and protected routes", () => {
     ).toBeVisible();
   });
 
+  test("mobile navigation closes when Escape is pressed", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    const menuButton = page.getByRole("button", { name: "Open navigation menu" });
+    await menuButton.click();
+    const mobileNav = page.getByRole("navigation", { name: "Mobile primary navigation" });
+    await expect(mobileNav).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(mobileNav).toBeHidden();
+    await expect(menuButton).toBeFocused();
+  });
+
   test("additional protected academic routes redirect unauthenticated users to login", async ({
     page,
   }) => {

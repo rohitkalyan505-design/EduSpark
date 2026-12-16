@@ -44,7 +44,7 @@ export default function GlobalError({ error, reset }) {
           <button
             type="button"
             onClick={() => reset()}
-            className="cursor-pointer rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#122e59] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="cursor-pointer rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Try Again
           </button>
