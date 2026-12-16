@@ -23,6 +23,16 @@ export default async function AdminDashboardPage() {
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Link
+          href="/admin/academics"
+          className="rounded-xl border border-border-subtle bg-background p-5 transition-colors hover:border-accent/40"
+        >
+          <h2 className="text-base font-bold text-primary">Academic management</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Manage institutions, departments, programmes, regulations, years, semesters,
+            subjects, offerings, syllabus units and topics.
+          </p>
+        </Link>
+        <Link
           href="/admin/faculty-requests"
           className="rounded-xl border border-border-subtle bg-background p-5 transition-colors hover:border-accent/40"
         >
@@ -31,7 +41,7 @@ export default async function AdminDashboardPage() {
             Review pending faculty access requests and approve or reject them.
           </p>
         </Link>
-        <section className="rounded-xl border border-border-subtle bg-background p-5">
+        <section className="rounded-xl border border-border-subtle bg-background p-5 sm:col-span-2">
           <h2 className="text-base font-bold text-primary">Administrator account</h2>
           <p className="mt-2 text-sm text-slate-600">
             Public administrator registration is disabled. Administrator access is controlled

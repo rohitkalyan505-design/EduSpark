@@ -257,8 +257,8 @@ Every phase follows the strict engineering loop: **Plan → Implement → Test �
 | **2** | Dev Environment & Project Structure | Clean Next.js 16 + React 19 + Tailwind v4 + JS `shadcn/ui` build & lint pass |
 | **3** | Database Foundation | Versioned Supabase SQL migrations for all 47 tables, indexes, constraints & schema tests |
 | **4** | Firebase Authentication | Verified student sign-up, email verification, login, reset & logout |
-| **5** | Role & Permission System | Server-side Firebase-to-Supabase RBAC & access-control tests passing |
-| **6** | Academic Master Data | Dynamic CMR Engineering College hierarchy (depts, programmes, regulations, years, semesters, subjects, units, topics) |
+| **5** | Academic Master Data Management & Admin Foundation (implemented) | Existing Phase 3 ten-table hierarchy managed by active administrators through guarded `/api/v1/admin/academics/*` APIs and `/admin/academics/*` pages, with relationship validation, real overview counts, search/filter/pagination and audit logging. The Phase 4 RBAC layer supplies trusted authorization. |
+| **6** | Next phase (not started) | Continue the remaining roadmap from Phase 6 onward; no Phase 6 work is included in Phase 5. |
 | **7** | Public Website & Dashboard Shells | Responsive light-theme public pages & role-specific navigation layouts |
 | **8** | Examination Library (Module 1) | Search, filters, private Storage upload/signed-URL download, Q&A & Admin approval workflow |
 | **9** | Assessments | Topic-wise & mock assessments with verified scoring |

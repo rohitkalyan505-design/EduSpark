@@ -5,7 +5,7 @@ import LogoutButton from "@/components/auth/LogoutButton";
  * Minimal protected workspace shell for Phase 4 role dashboards.
  * @param {{ title: string, roleLabel: string, userEmail?: string, children: import("react").ReactNode }} props
  */
-export default function WorkspaceShell({ title, roleLabel, userEmail, children }) {
+export default function WorkspaceShell({ title, roleLabel, userEmail, wide = false, children }) {
   return (
     <div className="flex min-h-screen flex-col bg-surface text-foreground">
       <header className="border-b border-border-subtle bg-background">
@@ -29,7 +29,9 @@ export default function WorkspaceShell({ title, roleLabel, userEmail, children }
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
+      <main
+        className={`mx-auto w-full ${wide ? "max-w-7xl" : "max-w-5xl"} flex-1 px-4 py-10 sm:px-6 lg:px-8`}
+      >
         <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-3xl">{title}</h1>
         <div className="mt-6">{children}</div>
       </main>

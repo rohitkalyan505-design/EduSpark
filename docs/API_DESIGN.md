@@ -137,6 +137,47 @@ All implemented handlers return the standard envelope, use Zod `.strict()` valid
 
 ---
 
+## 2.10 Phase 5 Implemented Administrator Academic Catalog Endpoints
+
+All endpoints below require an authenticated, active administrator (`assertAdmin`). Unauthenticated requests return `401 UNAUTHENTICATED`; student, faculty, suspended or disabled accounts return `403` (`FORBIDDEN_ROLE`, `ACCOUNT_SUSPENDED`, `ACCOUNT_INACTIVE`). Request bodies are strict Zod objects; client-supplied `role`, `accountStatus`, unknown fields and database-only fields are rejected. URL ids are validated as UUIDs. Responses use `Cache-Control: no-store`.
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/admin/academics/overview` | Real database counts for institutions, departments, programmes, regulations, years, semesters, subjects, offerings, units and topics; `configured` flag when catalog is empty |
+| `GET` | `/api/v1/admin/academics/options` | Lightweight relation choices for administrator forms |
+| `GET` | `/api/v1/admin/academics/institutions` | List, search (`q`), filter (`isActive`), paginate |
+| `POST` | `/api/v1/admin/academics/institutions` | Create institution; returns `201` |
+| `GET` | `/api/v1/admin/academics/institutions/[id]` | Institution detail |
+| `PATCH` | `/api/v1/admin/academics/institutions/[id]` | Update institution or `isActive` status |
+| `GET/POST` | `/api/v1/admin/academics/departments` | List/create departments (`institutionId`, `isActive` filters) |
+| `GET/PATCH` | `/api/v1/admin/academics/departments/[id]` | Detail/update department including status |
+| `GET/POST` | `/api/v1/admin/academics/programmes` | List/create academic programmes (`institutionId`, `isActive` filters) |
+| `GET/PATCH` | `/api/v1/admin/academics/programmes/[id]` | Detail/update academic programme including status |
+| `GET/POST` | `/api/v1/admin/academics/regulations` | List/create regulations (`institutionId`, `academicProgramId`, `isActive` filters) |
+| `GET/PATCH` | `/api/v1/admin/academics/regulations/[id]` | Detail/update regulation including status |
+| `GET/POST` | `/api/v1/admin/academics/academic-years` | List/create academic years (`academicProgramId` filter); schema has no `is_active` |
+| `GET/PATCH` | `/api/v1/admin/academics/academic-years/[id]` | Detail/update academic year |
+| `GET/POST` | `/api/v1/admin/academics/semesters` | List/create semesters (`academicYearId` filter); schema has no `is_active` |
+| `GET/PATCH` | `/api/v1/admin/academics/semesters/[id]` | Detail/update semester |
+| `GET/POST` | `/api/v1/admin/academics/subjects` | List/create subjects (`institutionId`, `departmentId`, `isActive` filters) |
+| `GET/PATCH` | `/api/v1/admin/academics/subjects/[id]` | Detail/update subject including status |
+| `GET/POST` | `/api/v1/admin/academics/subject-offerings` | List/create subject offerings (`departmentId`, `academicProgramId`, `regulationId`, `academicYearId`, `semesterId`, `subjectId`, `isActive` filters; `q` searches subject code/name) |
+| `GET/PATCH` | `/api/v1/admin/academics/subject-offerings/[id]` | Detail/update subject offering including status |
+| `GET/POST` | `/api/v1/admin/academics/syllabus-units` | List/create syllabus units (`subjectOfferingId` filter); schema has no `is_active` |
+| `GET/PATCH` | `/api/v1/admin/academics/syllabus-units/[id]` | Detail/update syllabus unit |
+| `GET/POST` | `/api/v1/admin/academics/topics` | List/create topics (`syllabusUnitId` filter); schema has no `is_active` |
+| `GET/PATCH` | `/api/v1/admin/academics/topics/[id]` | Detail/update topic |
+
+**List response shape:** success data contains `{ items: [...] }`; `meta` contains `{ page, pageSize, total, totalPages }`. `pageSize` defaults to `20` and is capped at `50`. Unknown query keys and invalid filter UUIDs/booleans are rejected with `400 VALIDATION_ERROR`.
+
+**Relationship validation (`400 INVALID_REFERENCE` / `400 INVALID_ACADEMIC_RELATIONSHIP`):** referenced rows must exist. Departments must use an existing institution. Programmes belong to an institution. Regulations must belong to the same institution as their programme. Academic year numbers cannot exceed the programme duration. Semester numbers must match their year (Year 1 → 1–2, Year 2 → 3–4, Year 3 → 5–6, Year 4 → 7–8). Subjects must use a department from the same institution. Subject offerings must keep department, programme, regulation, academic year, semester and subject in one compatible institutional/programme structure. Syllabus units must reference an offering; topics must reference a unit. Updates revalidate the merged values.
+
+**Audit actions:** each create/update/status change appends an `audit_logs` row with `actor_profile_id`, `actor_role = 'admin'`, action (`academic.<table>.created`, `academic.<table>.updated`, `academic.<table>.status_changed`), `target_table`, `target_id`, and safe metadata (`changedFields`, code/label/title, and `isActive` when changed). No tokens, passwords or credentials are logged. `audit_logs` remains append-only.
+
+**Known schema limits:** `subjects` has no description column; `academic_years`, `semesters`, `syllabus_units` and `topics` have no `is_active` or `updated_at` columns; academic master tables other than `institutions` have no `created_at`. No migrations were changed to invent these fields.
+
+---
+
 ## 3. Database Enforcement Notes (Phase 3)
 
 * **Server-only data access:** the API uses the server-only Supabase `service_role` client inside repositories. Browsers must not query Supabase tables directly. Phase 3 RLS has zero policies for `anon` and `authenticated`.

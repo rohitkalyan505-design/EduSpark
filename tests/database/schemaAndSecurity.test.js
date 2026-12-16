@@ -131,7 +131,7 @@ beforeAll(async () => {
     `INSERT INTO public.important_question_sets (resource_id, subject_offering_id, classification) VALUES ($1, $2, 'short_answer') RETURNING id`,
     [ids.importantSetResource, ids.offering]
   )).id;
-});
+}, 60000);
 
 afterAll(async () => {
   if (db) await db.close();

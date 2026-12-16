@@ -107,3 +107,12 @@ EDUSPARK_PRICE_INR=59
 * Supabase CLI, Docker, and a local PostgreSQL server were not available on the Phase 3 host. `supabase db reset`, `supabase test db`, and full Supabase stack checks are **NOT RUN**.
 * PGlite does not provide PostgREST, Supabase Auth, or Storage. It verifies SQL migrations, constraints, triggers and RLS behavior only.
 * No remote Supabase project was created or connected.
+
+## 6. Phase 5 Administrator Academic Catalog Setup
+
+* **Environment:** Phase 5 uses the same `.env.local` variables as Phase 4: Firebase Web SDK public values, Firebase Admin server values (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`), `NEXT_PUBLIC_SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Never expose the service-role key to the browser.
+* **Database:** apply all Phase 3 migrations in filename order and `supabase/seed.sql` (which inserts only the three roles). Phase 5 adds no migration and inserts no academic rows. Deny-by-default RLS and zero policies remain unchanged.
+* **Administrator access:** provision an active Firebase account with a trusted `profiles` row (`account_status = 'active'`, `email_verified = true`) and an active `user_roles` row for the seeded `admin` role. Public admin registration remains disabled. No bootstrap script or credentials are included in the repository.
+* **Entering academic data:** sign in as an active administrator and open `/admin/academics`. If the catalog is empty, the overview shows a clear empty-catalog notice. Create records in order: institution → department → academic programme → regulation → academic year → semester → subject → subject offering → syllabus unit → topic. Enter only authorized CMR data; the repository contains no CMR catalog rows and no demonstration records are inserted automatically.
+* **Live verification still required:** no real Firebase project or remote Supabase project was connected during Phase 5. Before relying on the UI, verify the session flow, administrator role lookup, applied migrations, RLS grants and catalog writes against the real services.
+* **Operational notes:** academic admin API responses use `Cache-Control: no-store`. Academic writes append to `audit_logs`; the audit table rejects updates and deletes. Because Supabase REST requests are separate, a failed audit insert after a catalog write returns `AUDIT_LOG_FAILED` and should be investigated; no single-transaction RPC was added in Phase 5.

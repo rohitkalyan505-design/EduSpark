@@ -90,7 +90,7 @@ Firebase Authentication proves **who the user is** (`firebase_uid`), while Supab
   5. This guarantees that even if `NEXT_PUBLIC_SUPABASE_ANON_KEY` is inspected in browser traffic, direct browser-to-Supabase REST/PostgREST requests cannot read or write application tables.
   6. If direct browser-to-Supabase access is ever introduced in a future phase, a verified Firebase-to-Supabase JWT bridge and fine-grained per-user RLS policies must be implemented and tested first.
 
-> **Phase 3 verification note:** The migration and RLS deny behavior were tested against real PostgreSQL through PGlite (`npm run db:test`). The Supabase CLI local stack and pgTAP suite were not run because Docker/Supabase CLI are unavailable on this host. The Next.js middleware/policy layer does not exist yet (Phase 4/5).
+> **Phase 3 verification note:** The migration and RLS deny behavior were tested against real PostgreSQL through PGlite (`npm run db:test`). The Supabase CLI local stack and pgTAP suite were not run because Docker/Supabase CLI are unavailable on this host. The Firebase-to-Supabase policy layer is implemented in `src/server/auth/` and `src/server/policies/` (Phase 4), and administrator academic authorization is enforced in `src/server/services/academicAdminService.js` (Phase 5).
 
 ---
 
@@ -139,3 +139,15 @@ Firebase Authentication proves **who the user is** (`firebase_uid`), while Supab
 ### 6.5 Verification note (honest limits)
 * Unit, integration, security and database tests run locally with Vitest/PGlite; Firebase Admin and Supabase calls are replaced by injected fakes in integration tests. No live Firebase project or Supabase project was connected, because no real credentials are present on this host.
 * Playwright tests start the local Next.js app and check UI rendering, client-side validation, protected-route redirects and unauthenticated API rejections without real credentials.
+
+---
+
+## 7. Phase 5 Administrator Academic Catalog Permissions
+
+* **Trusted authorization:** every `/api/v1/admin/academics/*` handler authenticates the request with the Phase 4 session cookie or Bearer token and calls `assertAdmin(context)` before validation or data access. The same `assertAdmin` guard is called inside every academic catalog service function, so route-level mistakes cannot bypass it.
+* **Allowed role:** only an active, email-verified administrator whose trusted `profiles.account_status = 'active'` and active `user_roles` code is `admin` can read or write the administrator catalog APIs.
+* **Blocked roles:** unauthenticated requests return `401`; students and faculty return `403 FORBIDDEN_ROLE`; suspended accounts return `403 ACCOUNT_SUSPENDED`; disabled/deleted/pending accounts return `403 ACCOUNT_INACTIVE` / `ACCOUNT_DISABLED`.
+* **UI guards:** every `/admin/academics/*` page calls `requirePageUser({ allowedRoles: ['admin'] })` server-side. Hiding or editing browser UI is never relied on for security.
+* **Scope in Phase 5:** faculty and students cannot create, edit, activate or deactivate academic master rows. Students have no public academic write endpoint; the existing public `/api/v1/academics/structure` remains read-only and returns only active catalog rows for forms.
+* **No client role fields:** strict Zod schemas reject client-supplied `role`, `accountStatus`, `firebaseUid`, unknown fields and database-only columns. Actor identity always comes from the verified session context.
+* **Audit trail:** successful academic writes append `audit_logs` entries with actor profile id, `actor_role = 'admin'`, action, target table/id and safe metadata. Audit rows cannot be updated or deleted.

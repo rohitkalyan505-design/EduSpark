@@ -202,3 +202,14 @@ To prevent full-table scans as records scale across 4 B.Tech years and all depar
 * RLS policy design for direct browser access is intentionally not implemented. Any future direct Supabase access needs a separately designed and tested Firebase-to-Supabase trust bridge.
 * Supabase Storage buckets, signed URLs, and application repositories belong to later phases.
 * Transactional seed reference settings (for example, `entitlement_duration_policy` and `payment_mode`) are intentionally not inserted until Phase 14 decisions are finalized.
+
+### 6.7 Phase 5 Academic Catalog Notes (No Migration Changes)
+
+Phase 5 inspected and used the existing ten academic master tables without modifying Phase 3 migrations, seed data, constraints or RLS:
+
+* **Actual hierarchy:** `institutions` → `departments` (by `institution_id`); `academic_programs` belongs to an institution; `regulations` references both institution and `academic_program_id`; `academic_years` belongs to a programme; `semesters` belongs to an academic year; `subjects` references institution and owning department; `subject_offerings` joins department, programme, regulation, academic year, semester and subject; `syllabus_units` belongs to an offering; `topics` belongs to a syllabus unit. This is not a strict tree because subject offerings combine several independent references.
+* **Status support in the schema:** `is_active` exists on `institutions`, `departments`, `academic_programs`, `regulations`, `subjects` and `subject_offerings`. `academic_years`, `semesters`, `syllabus_units` and `topics` have no status column, so Phase 5 does not expose activation for them.
+* **Fields not present:** `subjects` has no description column; no academic master table has `updated_at`; only `institutions` has `created_at`. Phase 5 did not invent these columns.
+* **Application-enforced invariants:** PostgreSQL enforces row FKs, unique keys and basic checks (`year_number` 1–4, `semester_number` 1–8, positive ordering/credits, non-blank institution code/name). Cross-table rules are enforced server-side: same-institution relationships, regulation belonging to its programme, year number within programme duration, semester number matching its year (Year 1 → 1–2, Year 2 → 3–4, Year 3 → 5–6, Year 4 → 7–8), and compatible offering combinations. Updates revalidate merged values.
+* **Audit logging:** Phase 5 appends records to the existing `audit_logs` table; the append-only trigger remains active. No transactional SQL function was added. Each catalog mutation writes one entity row and then one audit row; a separate migration would be needed if a future phase requires a single database transaction across both writes.
+* **Residual limitation:** academic master tables still use `ON DELETE RESTRICT`; Phase 5 intentionally provides no delete endpoint, so referenced hierarchy records cannot be silently removed.

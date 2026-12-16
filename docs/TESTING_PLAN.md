@@ -87,4 +87,18 @@ Before advancing from any phase in [PROJECT_BLUEPRINT.md](./PROJECT_BLUEPRINT.md
 
 **Phase 4 credential note:** Integration tests use injected fake Firebase/repository dependencies. They do **not** prove a live Firebase project or live Supabase connection. Real login, session cookie issuance and profile persistence require real `.env.local` credentials and applied migrations.
 
-**Remaining Phase 5 note:** Non-auth module endpoints and full assessment/planner/payment tests remain for later phases.
+**Remaining later-phase note:** Non-auth student/faculty module endpoints and full assessment/planner/payment tests remain for later phases.
+
+## 7. Phase 5 Academic Master Data Testing Commands & Status
+
+| Command / suite | What it proves | Phase 5 status |
+| :--- | :--- | :--- |
+| `npm run test` (`tests/unit/academicAdminSchemas.test.js`) | Strict Zod schemas for all ten entities; required fields, UUID ids, codes, numeric/date bounds, semester/year limits, unit/topic ordering, partial updates, query pagination caps, strict rejection of role/status/unknown fields | **PASSED** |
+| `npm run test` (`tests/integration/academicAdmin.test.js`) | Admin authorization (401/403/ACCOUNT_SUSPENDED), empty catalog overview, real count aggregation, create/update chain for all ten entities, status changes, duplicates, missing records, pagination/search/filters, options, audit logging, missing references, cross-institution and mismatched relationship rejection | **PASSED** using injected fake repository; live Supabase not connected |
+| `npm run test` (`tests/security/academicAdminSecurity.test.js` + existing boundary suite) | Thin guarded route wrappers, `assertAdmin` in every service export, no server/secret imports in client academic components, existing Phase 4 boundaries | **PASSED** |
+| `npm run test:e2e` (`tests/e2e/academicAdmin.spec.js`) | All 11 `/admin/academics/*` pages redirect unauthenticated users to `/login`; unauthenticated catalog API reads/writes return safe `401` JSON without console errors | **PASSED** for unauthenticated access control; authenticated admin UI creation/editing is not E2E-tested because no live Firebase/Supabase credentials exist on this host |
+| `npm run db:validate`, `npm run db:test` | Unchanged Phase 3 migrations, 49 tables, constraints, audit immutability and deny-by-default RLS | **PASSED** |
+
+**Phase 5 credential note:** Integration tests use an in-memory Supabase repository fake (`tests/integration/helpers/fakeAcademicRepo.js`). They do not prove live Supabase queries, transaction behavior, or a live Firebase login. No fake CMR academic rows are inserted into migrations, seed SQL or a real database. The existing `tests/database/schemaAndSecurity.test.js` hook timeout was raised to 60 seconds for this Windows host to avoid PGlite startup timeouts under parallel Vitest load; no assertion was changed or removed.
+
+**Remaining later-phase note:** Student/faculty academic module UI, assessments, planner, payments and live external-service verification remain for later phases.

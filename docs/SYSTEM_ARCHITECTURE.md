@@ -93,6 +93,16 @@ The database layer is implemented in `supabase/`:
 
 See [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) Section 6 for the full inventory, constraints, indexes, triggers and limitations.
 
+### 3.4 Phase 5 Administrator Academic Catalog Layer
+
+* **Routes:** thin Route Handlers under `src/app/api/v1/admin/academics/*` forward to `src/server/http/academicAdminHandlers.js`.
+* **Authorization and validation:** handlers authenticate with the Phase 4 session/Bearer mechanism, call `assertAdmin`, then parse query/body with strict Zod schemas from `src/lib/validation/academicAdminSchemas.js`.
+* **Business rules:** `src/server/services/academicAdminService.js` owns explicit entity mapping, DTO serialization, cross-table relationship validation and audit metadata. Every service export calls `assertAdmin` again as defense in depth.
+* **Data access:** `src/server/repositories/academicAdminRepository.js` is the only academic catalog Supabase access layer. It uses fixed table/column metadata, parameterized Supabase query builders, bounded pagination (`pageSize <= 50`), exact counts for the overview and append-only `audit_logs` inserts. No generic client-supplied table or column names are accepted.
+* **UI:** `/admin/academics/*` pages use `requirePageUser({ allowedRoles: ['admin'] })` server-side plus `AdminAcademicShell` navigation. Client components fetch only same-origin admin APIs. Shared list/form/table behavior lives in `AcademicManagerPanel`; entity fields, columns and filters are declared in `academicEntityConfigs.js`, while relationship rules stay on the server.
+* **Caching:** administrator catalog responses use `Cache-Control: no-store`; counts and lists are read from the database rather than cached. No cache invalidation dependency on unrelated student/faculty state was introduced.
+* **Schema:** no Phase 3 migration was changed and no table was added. Phase 5 works with the existing columns and constraints, including tables that have no `is_active` or `updated_at` column.
+
 ---
 
 ## 4. Storage Architecture & Document Delivery

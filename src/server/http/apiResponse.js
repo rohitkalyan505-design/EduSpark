@@ -6,10 +6,10 @@ import { AppError } from "@/server/errors";
  * @param {Record<string, unknown>} [meta]
  * @returns {Response}
  */
-export function jsonSuccess(data, meta, headers) {
+export function jsonSuccess(data, meta, headers, status = 200) {
   const body = { success: true, data };
   if (meta !== undefined) body.meta = meta;
-  const response = Response.json(body, { status: 200 });
+  const response = Response.json(body, { status });
   if (headers) {
     for (const [key, value] of Object.entries(headers)) {
       response.headers.set(key, value);
