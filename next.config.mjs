@@ -53,6 +53,7 @@ const securityHeaders = [
 const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: ["firebase-admin"],
   // Allow the Playwright/dev-server origin 127.0.0.1 to use Next.js dev resources (HMR).
   allowedDevOrigins: ["127.0.0.1"],
   experimental: {
