@@ -4,8 +4,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { facultyRequestSchema } from "@/lib/validation/authSchemas";
-import { registerFirebaseAccount } from "@/lib/firebase/client";
-import { getAuthErrorMessage } from "@/lib/firebase/errorMessages";
+import { registerFirebaseAccount, signInWithEmailPassword } from "@/lib/firebase/client";
+import PasswordInput from "@/components/auth/PasswordInput";
+import PasswordStrength from "@/components/auth/PasswordStrength";
+import {
+  buildVerificationNextPath,
+  getAuthErrorMessage,
+} from "@/lib/firebase/errorMessages";
 import { errorTextClass, inputClass, labelClass, linkClass } from "@/components/auth/formFieldStyles";
 import {
   AcademicSelect,
@@ -16,12 +21,14 @@ import {
 
 export default function FacultyRequestForm() {
   const router = useRouter();
-  const { structure, loading, error } = useAcademicStructure();
+  const { structure, loading, error, reload } = useAcademicStructure();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [institutionId, setInstitutionId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
+  const [academicProgramId, setAcademicProgramId] = useState("");
   const [designation, setDesignation] = useState("");
   const [notes, setNotes] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
@@ -40,22 +47,57 @@ export default function FacultyRequestForm() {
 
   const departmentOptions = useMemo(
     () =>
-      (structure?.departments || [])
-        .filter((row) => !institutionId || row.institution_id === institutionId)
-        .map((row) => ({ id: row.id, label: `${row.code} · ${row.name}` })),
+      institutionId
+        ? (structure?.departments || [])
+            .filter((row) => row.institution_id === institutionId)
+            .map((row) => ({ id: row.id, label: `${row.code} · ${row.name}` }))
+        : [],
     [structure, institutionId]
+  );
+
+  const programOptions = useMemo(
+    () =>
+      institutionId && departmentId
+        ? (structure?.academicPrograms || [])
+            .filter((row) => row.institution_id === institutionId)
+            .map((row) => ({ id: row.id, label: `${row.code} · ${row.name}` }))
+        : [],
+    [structure, institutionId, departmentId]
   );
 
   const catalogEmpty =
     !loading &&
     !error &&
-    structure &&
-    (structure.institutions.length === 0 || structure.departments.length === 0);
+    Boolean(structure) &&
+    ((structure.institutions || []).length === 0 ||
+      (structure.departments || []).length === 0);
+
+  function clearErrors(...fields) {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const field of fields) {
+        if (next[field]) {
+          delete next[field];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
     setFieldErrors({});
+
+    const selectedProgram = programOptions.find((item) => item.id === academicProgramId);
+    const combinedNotes = [
+      selectedProgram ? `Programme: ${selectedProgram.label}` : "",
+      notes.trim(),
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     const parsed = facultyRequestSchema.safeParse({
       fullName,
@@ -63,9 +105,13 @@ export default function FacultyRequestForm() {
       institutionId,
       departmentId,
       designation,
-      notes,
+      notes: combinedNotes,
     });
-    if (!parsed.success || password.length < 8 || !acknowledged) {
+    const passwordInvalid =
+      password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password);
+    const passwordsMismatch = password !== confirmPassword;
+
+    if (!parsed.success || passwordInvalid || passwordsMismatch || !acknowledged) {
       const errors = {};
       if (!parsed.success) {
         for (const issue of parsed.error.issues) {
@@ -75,6 +121,11 @@ export default function FacultyRequestForm() {
       }
       if (password.length < 8) {
         errors.password = "Password must be at least 8 characters.";
+      } else if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+        errors.password = "Password must contain at least one letter and one number.";
+      }
+      if (passwordsMismatch) {
+        errors.confirmPassword = "Passwords do not match.";
       }
       if (!acknowledged) {
         errors.acknowledged = "Confirm that you understand faculty access needs approval.";
@@ -85,10 +136,33 @@ export default function FacultyRequestForm() {
 
     setSubmitting(true);
     try {
-      const { idToken } = await registerFirebaseAccount(
-        parsed.data.email,
-        parsed.data.password
-      );
+      let idToken;
+      let registrationResult;
+      try {
+        registrationResult = await registerFirebaseAccount(
+          parsed.data.email,
+          password
+        );
+        idToken = registrationResult.idToken;
+      } catch (registrationError) {
+        if (registrationError?.code !== "auth/email-already-in-use") {
+          throw registrationError;
+        }
+        // Recover a partially completed registration: the Firebase account exists,
+        // so sign in with the supplied credentials and finish the request step.
+        const signInResult = await signInWithEmailPassword(
+          parsed.data.email,
+          password
+        );
+        idToken = signInResult.idToken;
+        registrationResult = {
+          idToken,
+          emailVerified: signInResult.emailVerified,
+          verificationEmailRequested: false,
+          verificationErrorCode: null,
+        };
+      }
+
       const response = await fetch("/api/v1/auth/faculty-request", {
         method: "POST",
         headers: {
@@ -107,17 +181,31 @@ export default function FacultyRequestForm() {
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload?.success) {
-        throw new Error(payload?.error?.message || "Could not submit the faculty request.");
+        const apiMessage =
+          payload?.error?.message || "Could not submit the faculty request.";
+        throw new Error(
+          `Your login account was created, but the faculty request did not finish: ${apiMessage}`
+        );
       }
 
-      await fetch("/api/v1/auth/session", {
+      if (payload?.data?.alreadyPending) {
+        setMessage("A faculty request is already pending review for this account.");
+      }
+
+      const sessionResponse = await fetch("/api/v1/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({ idToken }),
       }).catch(() => null);
+      const sessionPayload = await sessionResponse?.json().catch(() => null);
 
-      router.push("/faculty-status");
+      router.push(
+        buildVerificationNextPath(
+          sessionPayload?.data?.nextPath || "/verify-email",
+          registrationResult
+        )
+      );
       router.refresh();
     } catch (err) {
       setMessage(getAuthErrorMessage(err, "Faculty request failed. Try again."));
@@ -148,7 +236,10 @@ export default function FacultyRequestForm() {
           autoComplete="name"
           required
           value={fullName}
-          onChange={(event) => setFullName(event.target.value)}
+          onChange={(event) => {
+            setFullName(event.target.value);
+            clearErrors("fullName");
+          }}
           className={inputClass}
           aria-invalid={Boolean(fieldErrors.fullName)}
         />
@@ -166,40 +257,57 @@ export default function FacultyRequestForm() {
           autoComplete="email"
           required
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            clearErrors("email");
+          }}
           className={inputClass}
           aria-invalid={Boolean(fieldErrors.email)}
         />
         {fieldErrors.email ? <p className={errorTextClass}>{fieldErrors.email}</p> : null}
       </div>
 
-      <div>
-        <label htmlFor="faculty-password" className={labelClass}>
-          Create a password
-        </label>
-        <input
-          id="faculty-password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className={inputClass}
-          aria-invalid={Boolean(fieldErrors.password)}
-        />
-        {fieldErrors.password ? <p className={errorTextClass}>{fieldErrors.password}</p> : null}
-      </div>
+      <PasswordInput
+        id="faculty-password"
+        name="password"
+        label="Create a password"
+        value={password}
+        onChange={(event) => {
+          setPassword(event.target.value);
+          clearErrors("password");
+        }}
+        autoComplete="new-password"
+        error={fieldErrors.password}
+      />
+      <PasswordStrength password={password} />
 
-      <CatalogNotice loading={loading} error={error} empty={catalogEmpty} />
+      <PasswordInput
+        id="faculty-confirm-password"
+        name="confirmPassword"
+        label="Confirm password"
+        value={confirmPassword}
+        onChange={(event) => {
+          setConfirmPassword(event.target.value);
+          clearErrors("confirmPassword");
+        }}
+        autoComplete="new-password"
+        error={fieldErrors.confirmPassword}
+      />
+
+      <CatalogNotice loading={loading} error={error} empty={catalogEmpty} onRetry={reload} />
 
       <AcademicSelect
         id="faculty-institution"
         label="Institution"
         value={institutionId}
+        loading={loading}
+        placeholder="Select institution"
+        emptyOptionLabel="No active institutions configured"
         onChange={(value) => {
           setInstitutionId(value);
           setDepartmentId("");
+          setAcademicProgramId("");
+          clearErrors("institutionId", "departmentId");
         }}
         options={institutionOptions}
         fieldError={fieldErrors.institutionId}
@@ -209,10 +317,29 @@ export default function FacultyRequestForm() {
         id="faculty-department"
         label="Department"
         value={departmentId}
-        onChange={setDepartmentId}
+        loading={loading}
+        placeholder={institutionId ? "Select department" : "Select an institution first"}
+        emptyOptionLabel="No active departments configured for this institution"
+        onChange={(value) => {
+          setDepartmentId(value);
+          setAcademicProgramId("");
+          clearErrors("departmentId");
+        }}
         options={departmentOptions}
         fieldError={fieldErrors.departmentId}
         disabled={!institutionId}
+      />
+
+      <AcademicSelect
+        id="faculty-program"
+        label="Academic programme (optional)"
+        value={academicProgramId}
+        loading={loading}
+        placeholder={departmentId ? "Select academic programme" : "Select a department first"}
+        emptyOptionLabel="No active programmes configured for this institution"
+        onChange={setAcademicProgramId}
+        options={programOptions}
+        disabled={!institutionId || !departmentId}
       />
 
       <div>
@@ -231,7 +358,7 @@ export default function FacultyRequestForm() {
 
       <div>
         <label htmlFor="faculty-notes" className={labelClass}>
-          Notes for the administrator (optional)
+          Teaching areas or notes for administrator (optional)
         </label>
         <textarea
           id="faculty-notes"
@@ -249,7 +376,10 @@ export default function FacultyRequestForm() {
           name="acknowledged"
           type="checkbox"
           checked={acknowledged}
-          onChange={(event) => setAcknowledged(event.target.checked)}
+          onChange={(event) => {
+            setAcknowledged(event.target.checked);
+            clearErrors("acknowledged");
+          }}
           className="mt-1 h-4 w-4 rounded border-border-subtle text-primary focus:ring-primary"
         />
         <label htmlFor="faculty-acknowledged" className="text-sm leading-relaxed text-slate-600">
@@ -263,6 +393,7 @@ export default function FacultyRequestForm() {
 
       <SubmitButton
         busy={submitting}
+        disabled={loading || catalogEmpty}
         idleLabel="Submit faculty access request"
         busyLabel="Submitting request..."
       />

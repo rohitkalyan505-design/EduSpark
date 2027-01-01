@@ -9,3 +9,4 @@ export const buttonClass =
   "inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
 
 export const linkClass = "font-semibold text-accent underline-offset-4 hover:underline";
+

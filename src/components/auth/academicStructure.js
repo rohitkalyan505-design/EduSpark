@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { buttonClass, errorTextClass, inputClass, labelClass } from "@/components/auth/formFieldStyles";
 
-const SELECT_PLACEHOLDER = "Select an option";
+const DEFAULT_PLACEHOLDER = "Select an option";
 
 /**
  * Loads the active academic structure for registration and faculty request forms.
@@ -13,6 +13,13 @@ export function useAcademicStructure() {
   const [structure, setStructure] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadCounter, setReloadCounter] = useState(0);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError("");
+    setReloadCounter((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -27,7 +34,10 @@ export function useAcademicStructure() {
             payload?.error?.message || "Academic catalog is not available yet."
           );
         }
-        if (active) setStructure(payload.data);
+        if (active) {
+          setStructure(payload.data);
+          setError("");
+        }
       } catch (err) {
         if (active) setError(err.message || "Academic catalog is not available yet.");
       } finally {
@@ -38,9 +48,9 @@ export function useAcademicStructure() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadCounter]);
 
-  return { structure, loading, error };
+  return { structure, loading, error, reload };
 }
 
 export function AcademicSelect({
@@ -51,7 +61,20 @@ export function AcademicSelect({
   options,
   fieldError,
   disabled,
+  loading = false,
+  placeholder = DEFAULT_PLACEHOLDER,
+  emptyOptionLabel = "No options configured by administrator",
+  helperText = "",
 }) {
+  const hasOptions = Array.isArray(options) && options.length > 0;
+  const resolvedPlaceholder = loading
+    ? "Loading options..."
+    : disabled
+      ? placeholder
+      : hasOptions
+        ? placeholder
+        : emptyOptionLabel;
+
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
@@ -62,33 +85,47 @@ export function AcademicSelect({
         name={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={inputClass}
-        disabled={disabled || !options || options.length === 0}
+        className={`${inputClass} disabled:cursor-not-allowed disabled:bg-surface disabled:text-slate-500`}
+        disabled={loading || disabled || !hasOptions}
         aria-invalid={Boolean(fieldError)}
       >
-        <option value="">{SELECT_PLACEHOLDER}</option>
+        <option value="">{resolvedPlaceholder}</option>
         {(options || []).map((option) => (
           <option key={option.id} value={option.id}>
             {option.label}
           </option>
         ))}
       </select>
+      {helperText ? <p className="mt-1.5 text-xs text-slate-600">{helperText}</p> : null}
       {fieldError ? <p className={errorTextClass}>{fieldError}</p> : null}
     </div>
   );
 }
 
-export function CatalogNotice({ loading, error, empty }) {
+export function CatalogNotice({ loading, error, empty, onRetry }) {
   if (loading) {
-    return <p className="text-sm text-slate-600">Loading academic catalog...</p>;
+    return (
+      <p role="status" className="text-sm text-slate-600">
+        Loading academic catalog...
+      </p>
+    );
   }
   if (error) {
     return (
       <div
-        role="status"
-        className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
       >
-        {error} Academic options are managed by administrators and are not seeded yet.
+        <span>{error} Please try again or contact an administrator.</span>
+        {onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-md border border-amber-300 bg-background px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            Retry
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -98,17 +135,17 @@ export function CatalogNotice({ loading, error, empty }) {
         role="status"
         className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
       >
-        No active academic catalog is available yet. Ask an administrator to add
-        institutions, departments, programmes, regulations, years and semesters.
+        No active academic catalog is available yet. Ask an administrator to configure
+        institutions, departments, programmes, years and semesters.
       </div>
     );
   }
   return null;
 }
 
-export function SubmitButton({ busy, idleLabel, busyLabel }) {
+export function SubmitButton({ busy, idleLabel, busyLabel, disabled = false }) {
   return (
-    <button type="submit" disabled={busy} className={buttonClass}>
+    <button type="submit" disabled={busy || disabled} className={buttonClass}>
       {busy ? busyLabel : idleLabel}
     </button>
   );

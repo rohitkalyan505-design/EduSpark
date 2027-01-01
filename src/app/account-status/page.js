@@ -32,6 +32,8 @@ export default async function AccountStatusPage() {
     <WorkspaceShell
       title="Account status"
       roleLabel="Account Access"
+      homeHref="/account-status"
+      showBackToHome
       userEmail={context.profile?.email || context.email || undefined}
       userName={context.profile?.full_name || undefined}
     >
@@ -44,3 +46,4 @@ export default async function AccountStatusPage() {
     </WorkspaceShell>
   );
 }
+

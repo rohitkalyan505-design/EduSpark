@@ -112,3 +112,4 @@ export function getBearerTokenFromRequest(request) {
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   return match ? match[1].trim() : null;
 }
+

@@ -130,3 +130,4 @@ export async function parseJsonWithSchema(request, schema, formatIssues) {
 export function unauthenticatedError(message = "Authentication is required.") {
   return new AppError("UNAUTHENTICATED", message, { status: 401 });
 }
+

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   createSessionSchema,
   facultyAssignmentSchema,
+  facultyAssignmentUpdateSchema,
   facultyRequestDecisionSchema,
   facultyRequestSchema,
   formatZodIssues,
@@ -20,19 +21,23 @@ import { handleApiError, jsonSuccess, parseJsonWithSchema } from "@/server/http/
 import { AppError } from "@/server/errors";
 import {
   assertActiveProfile,
+  getRedirectPathForContext,
   sanitizeAuthContext,
 } from "@/server/policies/authPolicies";
 import {
   assignFacultyService,
   createSessionService,
+  listAdminFacultyAssignmentsService,
   listFacultyAssignmentsService,
   listFacultyRequestsService,
   logoutService,
   registerStudentService,
   reviewFacultyRequestService,
   submitFacultyRequestService,
+  updateFacultyAssignmentService,
 } from "@/server/services/authService";
-import { getAcademicStructureService } from "@/server/services/academicService";
+import { getAcademicCatalogService, getAcademicStructureService } from "@/server/services/academicService";
+import * as userRepository from "@/server/repositories/userRepository";
 
 const uuidSchema = z.string().uuid("Identifier must be a valid UUID.");
 const facultyRequestStatusSchema = z
@@ -40,6 +45,40 @@ const facultyRequestStatusSchema = z
   .optional();
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+
+/**
+ * GET /api/v1/auth/session
+ * Returns safe session presence and role-aware home destination without
+ * triggering 401 console errors on public pages.
+ */
+export async function handleGetSessionStatus(request, deps) {
+  try {
+    const resolvedDeps = deps || getDefaultAuthDeps();
+    const context = await authenticateRequestOptional(request, resolvedDeps);
+    if (!context) {
+      return jsonSuccess(
+        { authenticated: false, homeHref: "/", user: null },
+        undefined,
+        NO_STORE_HEADERS
+      );
+    }
+    return jsonSuccess(
+      {
+        authenticated: true,
+        homeHref: getRedirectPathForContext(context),
+        user: sanitizeAuthContext(context),
+      },
+      undefined,
+      NO_STORE_HEADERS
+    );
+  } catch {
+    return jsonSuccess(
+      { authenticated: false, homeHref: "/", user: null },
+      undefined,
+      NO_STORE_HEADERS
+    );
+  }
+}
 
 /**
  * POST /api/v1/auth/session
@@ -218,6 +257,23 @@ export async function handleReviewFacultyRequest(request, requestId, deps) {
 }
 
 /**
+ * GET /api/v1/admin/faculty-assignments
+ */
+export async function handleListAdminFacultyAssignments(request, deps) {
+  try {
+    const resolvedDeps = deps || getDefaultAuthDeps();
+    const context = await authenticateRequest(request, resolvedDeps);
+    const result = await listAdminFacultyAssignmentsService({
+      context,
+      deps: resolvedDeps,
+    });
+    return jsonSuccess(result, undefined, NO_STORE_HEADERS);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/**
  * POST /api/v1/admin/faculty-assignments
  */
 export async function handleCreateFacultyAssignment(request, deps) {
@@ -231,6 +287,36 @@ export async function handleCreateFacultyAssignment(request, deps) {
     );
     const result = await assignFacultyService({
       context,
+      input: body,
+      deps: resolvedDeps,
+    });
+    return jsonSuccess(result, undefined, NO_STORE_HEADERS);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/**
+ * PATCH /api/v1/admin/faculty-assignments/[id]
+ */
+export async function handleUpdateFacultyAssignment(request, assignmentId, deps) {
+  try {
+    const resolvedDeps = deps || getDefaultAuthDeps();
+    const context = await authenticateRequest(request, resolvedDeps);
+    const idResult = uuidSchema.safeParse(assignmentId);
+    if (!idResult.success) {
+      throw new AppError("VALIDATION_ERROR", "Invalid assignment id.", {
+        status: 400,
+      });
+    }
+    const body = await parseJsonWithSchema(
+      request,
+      facultyAssignmentUpdateSchema,
+      formatZodIssues
+    );
+    const result = await updateFacultyAssignmentService({
+      context,
+      assignmentId: idResult.data,
       input: body,
       deps: resolvedDeps,
     });
@@ -266,8 +352,58 @@ export async function handleGetAcademicStructure(request) {
     // Reading a request header opts this GET handler out of build-time prerendering.
     request?.headers?.get("accept");
     const result = await getAcademicStructureService();
+    return jsonSuccess(result, undefined, NO_STORE_HEADERS);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleGetAcademicCatalog(request) {
+  try {
+    request?.headers?.get("accept");
+    const result = await getAcademicCatalogService();
     return jsonSuccess(result);
   } catch (error) {
     return handleApiError(error);
   }
 }
+
+export async function handleListNotifications(request, deps) {
+  try {
+    const resolvedDeps = deps || getDefaultAuthDeps();
+    const context = await authenticateRequest(request, resolvedDeps);
+    const repo = resolvedDeps.repo || userRepository;
+    const listFn = repo.listNotificationsByProfile || userRepository.listNotificationsByProfile;
+    const items = await listFn(context.profile.id);
+    return jsonSuccess({ items }, undefined, { "Cache-Control": "no-store" });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleMarkNotificationRead(request, notificationId, deps) {
+  try {
+    const resolvedDeps = deps || getDefaultAuthDeps();
+    const context = await authenticateRequest(request, resolvedDeps);
+    const repo = resolvedDeps.repo || userRepository;
+    const fn = repo.markNotificationRead || userRepository.markNotificationRead;
+    const item = await fn(notificationId, context.profile.id);
+    return jsonSuccess({ item }, undefined, { "Cache-Control": "no-store" });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function handleMarkAllNotificationsRead(request, deps) {
+  try {
+    const resolvedDeps = deps || getDefaultAuthDeps();
+    const context = await authenticateRequest(request, resolvedDeps);
+    const repo = resolvedDeps.repo || userRepository;
+    const fn = repo.markAllNotificationsRead || userRepository.markAllNotificationsRead;
+    await fn(context.profile.id);
+    return jsonSuccess({ ok: true }, undefined, { "Cache-Control": "no-store" });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+

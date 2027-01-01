@@ -1,24 +1,26 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test.describe("EduSpark Homepage & Boundaries Smoke", () => {
-  test("renders EduSpark branding, core modules, and baseline security headers without runtime errors", async ({
+  test("renders EduSpark branding, interactive showcase, core modules, and baseline security headers without runtime errors", async ({
     page,
   }) => {
-    const pageErrors = [];
     const consoleErrors = [];
+    const pageErrors = [];
 
-    page.on("pageerror", (err) => pageErrors.push(err.message));
     page.on("console", (msg) => {
       if (msg.type() === "error") {
         consoleErrors.push(msg.text());
       }
     });
 
-    const response = await page.goto("/");
-    expect(response).not.toBeNull();
-    expect(response.status()).toBe(200);
+    page.on("pageerror", (error) => {
+      pageErrors.push(error.message);
+    });
 
-    const headers = response.headers();
+    const response = await page.goto("/");
+    expect(response?.status()).toBe(200);
+
+    const headers = response?.headers() || {};
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
@@ -28,55 +30,47 @@ test.describe("EduSpark Homepage & Boundaries Smoke", () => {
     await expect(
       page.getByRole("link", { name: /EduSpark/i }).first()
     ).toBeVisible();
-    await expect(page.getByText("Learn · Prepare · Improve")).toBeVisible();
+    await expect(page.getByText("Learn · Prepare · Improve")).toHaveCount(0);
     await expect(
       page.getByRole("heading", {
-        name: /Structured exam preparation, early gap detection, and focused study planning/i,
+        name: /One Platform\. Every Department\. Every B\.Tech Year\./i,
+        level: 1,
       })
     ).toBeVisible();
 
-    await expect(
-      page.getByRole("heading", {
-        name: "Smart Examination Preparation Library",
-      })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "AI Academic Early-Support Engine",
-      })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "AI Personal Learning & Study Planner",
-      })
-    ).toBeVisible();
+    // Interactive product showcase tabs
+    await expect(page.getByText("EduSpark Workspace Preview")).toBeVisible();
+    await page.getByRole("tab", { name: /Early Support/i }).click();
+    await expect(page.getByText(/Topic Readiness Signals/i)).toBeVisible();
+    await page.getByRole("tab", { name: /Study Planner/i }).click();
+    await expect(page.getByText(/Weekly Revision Schedule/i)).toBeVisible();
 
+    // Core modules and configured departments
     await expect(
-      page.getByText(/Something went wrong while loading this page/i)
-    ).toHaveCount(0);
-    expect(pageErrors).toEqual([]);
+      page.getByRole("heading", { name: "Smart Exam Preparation" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Early Learning Support" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Personal Study Planner" })
+    ).toBeVisible();
+    await expect(page.getByText("CSE", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("ECE", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("CSM", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("CSD", { exact: true }).first()).toBeVisible();
+
     expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
   });
 
   test("renders the custom not-found boundary and navigates back home", async ({
     page,
   }) => {
-    const response = await page.goto("/non-existent-eduspark-route");
-    expect(response).not.toBeNull();
-    expect(response.status()).toBe(404);
-
-    await expect(
-      page.getByRole("heading", {
-        name: /This EduSpark page could not be found/i,
-      })
-    ).toBeVisible();
-
-    await page.getByRole("link", { name: "Go to Homepage" }).click();
+    const response = await page.goto("/this-route-does-not-exist-phase-0");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByText(/Page not found/i)).toBeVisible();
+    await page.getByRole("link", { name: /Go to Homepage/i }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole("heading", {
-        name: /Structured exam preparation, early gap detection, and focused study planning/i,
-      })
-    ).toBeVisible();
   });
 });

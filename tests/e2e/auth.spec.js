@@ -99,4 +99,59 @@ test.describe("EduSpark authentication UI and route protection", () => {
     expect(sessionBody.success).toBe(false);
     expect(sessionBody.error.message).not.toMatch(/stack|private key/i);
   });
+
+  test("renders login form with empty inputs and autoComplete off on clean page load", async ({
+    page,
+  }) => {
+    const consoleErrors = [];
+    const pageErrors = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.goto("/login");
+    const form = page.locator("form");
+    await expect(form).toHaveAttribute("autocomplete", "off");
+
+    const emailInput = page.getByLabel("Email address");
+    const passwordInput = page.getByLabel("Password");
+    await expect(emailInput).toHaveValue("");
+    await expect(emailInput).toHaveAttribute("autocomplete", "off");
+    await expect(passwordInput).toHaveValue("");
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("verify-email page distinguishes Firebase acceptance from failure honestly", async ({
+    page,
+  }) => {
+    await page.goto("/verify-email?emailStatus=sent");
+    await expect(
+      page.getByText(/Firebase accepted your verification email request/i)
+    ).toBeVisible();
+    await expect(
+      page.getByText(/spam\/junk, and promotions folders/i).first()
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Resend verification email \(/i })
+    ).toBeDisabled();
+
+    await page.goto("/verify-email?emailStatus=failed&code=auth%2Ftoo-many-requests");
+    await expect(
+      page.getByText(/Firebase did not accept the verification email request/i)
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Too many verification or sign-in attempts/i)
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Resend verification email" })
+    ).toBeEnabled();
+
+    await page.goto("/verify-email?mode=verifyEmail&oobCode=invalid-test-code");
+    await expect(
+      page.getByText(/already been used or is invalid|invalid, expired/i)
+    ).toBeVisible();
+  });
 });

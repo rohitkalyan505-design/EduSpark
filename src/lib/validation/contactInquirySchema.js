@@ -71,3 +71,4 @@ export function validateContactInquiry(input) {
     fieldErrors: result.error.flatten().fieldErrors,
   };
 }
+

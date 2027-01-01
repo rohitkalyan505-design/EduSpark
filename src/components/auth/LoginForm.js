@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import PasswordInput from "@/components/auth/PasswordInput";
 import { loginSchema } from "@/lib/validation/authSchemas";
 import { signInWithEmailPassword } from "@/lib/firebase/client";
+import { clearHeaderSessionCache } from "@/lib/auth/sessionHeaderCache";
 import { getAuthErrorMessage } from "@/lib/firebase/errorMessages";
 import {
   buttonClass,
@@ -56,6 +58,7 @@ export default function LoginForm() {
           payload?.error?.message || "Could not create a secure session."
         );
       }
+      clearHeaderSessionCache();
       const nextPath = payload.data?.nextPath || "/";
       router.push(nextPath);
       router.refresh();
@@ -67,7 +70,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-4">
       {message ? (
         <div
           role="alert"
@@ -85,7 +88,7 @@ export default function LoginForm() {
           id="login-email"
           name="email"
           type="email"
-          autoComplete="email"
+          autoComplete="off"
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
@@ -95,25 +98,15 @@ export default function LoginForm() {
         {fieldErrors.email ? <p className={errorTextClass}>{fieldErrors.email}</p> : null}
       </div>
 
-      <div>
-        <label htmlFor="login-password" className={labelClass}>
-          Password
-        </label>
-        <input
-          id="login-password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className={inputClass}
-          aria-invalid={Boolean(fieldErrors.password)}
-        />
-        {fieldErrors.password ? (
-          <p className={errorTextClass}>{fieldErrors.password}</p>
-        ) : null}
-      </div>
+      <PasswordInput
+        id="login-password"
+        name="password"
+        label="Password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        autoComplete="current-password"
+        error={fieldErrors.password}
+      />
 
       <button type="submit" disabled={submitting} className={buttonClass}>
         {submitting ? "Signing in..." : "Sign in"}
@@ -139,3 +132,4 @@ export default function LoginForm() {
     </form>
   );
 }
+

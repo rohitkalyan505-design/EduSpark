@@ -37,13 +37,13 @@ export default function ForgotPasswordForm() {
       await sendPasswordResetEmailSafe(parsed.data.email);
       setSuccess(true);
       setMessage(
-        "If an account exists for that email, a password reset link has been sent."
+        "If an account exists for that email, a password reset link has been sent. Check your inbox, spam/junk, and promotions folders."
       );
     } catch (error) {
       if (error?.code === "auth/user-not-found") {
         setSuccess(true);
         setMessage(
-          "If an account exists for that email, a password reset link has been sent."
+          "If an account exists for that email, a password reset link has been sent. Check your inbox, spam/junk, and promotions folders."
         );
       } else {
         setMessage(getAuthErrorMessage(error, "Could not send the reset email."));
@@ -99,3 +99,4 @@ export default function ForgotPasswordForm() {
     </form>
   );
 }
+

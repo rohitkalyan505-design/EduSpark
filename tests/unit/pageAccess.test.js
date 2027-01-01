@@ -40,6 +40,20 @@ describe("Phase 6 page access evaluator", () => {
     });
     expect(
       evaluatePageUserAccess(
+        makeContext({ profile: null, facultyRequest: { id: "req-1", request_status: "pending" } })
+      )
+    ).toEqual({
+      status: "redirect",
+      to: "/faculty-status",
+    });
+    expect(
+      evaluatePageUserAccess(
+        makeContext({ profile: null, facultyRequest: { id: "req-1", request_status: "pending" } }),
+        { allowPendingFaculty: true }
+      ).status
+    ).toBe("ok");
+    expect(
+      evaluatePageUserAccess(
         makeContext({
           profile: { ...makeContext().profile, account_status: "suspended" },
         })
@@ -68,9 +82,19 @@ describe("Phase 6 page access evaluator", () => {
     ).toEqual({ status: "redirect", to: "/admin/dashboard" });
   });
 
-  it("allows only approved, active faculty on faculty pages", () => {
+  it("allows approved, active faculty on faculty pages without requiring individual assignments", () => {
     expect(
       evaluatePageUserAccess(approvedFaculty(), { allowedRoles: ["faculty"] }).status
+    ).toBe("ok");
+
+    const approvedNoAssignments = makeContext({
+      role: "faculty",
+      studentProfile: null,
+      facultyProfile: { id: "fac-1", approval_status: "approved", primary_department_id: "dept-cse" },
+      facultyAssignments: [],
+    });
+    expect(
+      evaluatePageUserAccess(approvedNoAssignments, { allowedRoles: ["faculty"] }).status
     ).toBe("ok");
 
     const pending = makeContext({

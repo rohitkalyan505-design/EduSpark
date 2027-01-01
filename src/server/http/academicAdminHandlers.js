@@ -210,3 +210,4 @@ export async function handleUpdateAcademicEntity(request, entity, requestId, dep
     return handleApiError(error);
   }
 }
+

@@ -47,3 +47,4 @@ export class RepositoryError extends Error {
     this.category = category;
   }
 }
+

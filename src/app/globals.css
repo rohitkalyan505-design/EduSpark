@@ -2,18 +2,21 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #0f172a;
-  --primary: #173b70;
-  --primary-hover: #122e59;
+  --foreground: #11163b;
+  --primary: #171b63;
+  --primary-hover: #11144d;
   --primary-foreground: #ffffff;
-  --accent: #7955b8;
-  --accent-hover: #6645a0;
+  --indigo: #3826d9;
+  --indigo-hover: #2d1eb5;
+  --accent: #7465dc;
+  --accent-hover: #5f50c8;
   --accent-foreground: #ffffff;
-  --secondary-surface: #f3f5f9;
-  --border-subtle: #e2e8f0;
-  --text-muted: #475569;
-  --text-subtle: #64748b;
-  --focus-ring: #173b70;
+  --lavender: #edebff;
+  --secondary-surface: #f7f8fc;
+  --border-subtle: #e4e6f1;
+  --text-muted: #4b5270;
+  --text-subtle: #666e8f;
+  --focus-ring: #3826d9;
 }
 
 @theme inline {
@@ -22,25 +25,48 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-indigo-brand: var(--indigo);
+  --color-indigo-brand-hover: var(--indigo-hover);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
+  --color-lavender: var(--lavender);
   --color-surface: var(--secondary-surface);
   --color-border-subtle: var(--border-subtle);
   --color-text-muted: var(--text-muted);
   --color-text-subtle: var(--text-subtle);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+  overflow-x: clip;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.02em;
+}
+
+.bg-academic-grid {
+  background-image:
+    linear-gradient(to right, rgba(23, 27, 99, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 27, 99, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -54,5 +80,6 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

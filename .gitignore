@@ -45,6 +45,13 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local tool state & captured session artifacts
+/.freebuff/
+/.gstack/
+/supabase/.temp/
+docs/phase6-3-1-evidence/admin-storage.json
+*-storage.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

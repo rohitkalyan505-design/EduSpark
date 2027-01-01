@@ -5,6 +5,7 @@ import {
   getBearerTokenFromRequest,
 } from "@/server/auth/cookies";
 import { getDefaultAuthDeps, resolveAuthContext } from "@/server/auth/context";
+import * as defaultAcademicRepository from "@/server/repositories/academicRepository";
 import {
   assertAdmin,
   assertActiveProfile,
@@ -95,6 +96,113 @@ export async function createSessionService({ idToken, deps }) {
   };
 }
 
+function academicSelectionError(field, message) {
+  return new AppError("INVALID_ACADEMIC_SELECTION", message, {
+    status: 400,
+    details: [{ field, message }],
+  });
+}
+
+async function validateStudentAcademicSelection(input, resolvedDeps) {
+  const academicRepo = resolvedDeps.academicRepo || defaultAcademicRepository;
+  const structure = await academicRepo.listActiveAcademicStructure();
+
+  const institution = (structure.institutions || []).find(
+    (row) => row.id === input.institutionId
+  );
+  if (!institution) {
+    throw academicSelectionError("institutionId", "Selected institution is not available.");
+  }
+
+  const department = (structure.departments || []).find(
+    (row) => row.id === input.departmentId && row.institution_id === institution.id
+  );
+  if (!department) {
+    throw academicSelectionError(
+      "departmentId",
+      "Selected department is not valid for the chosen institution."
+    );
+  }
+
+  const program = (structure.academicPrograms || []).find(
+    (row) => row.id === input.academicProgramId && row.institution_id === institution.id
+  );
+  if (!program) {
+    throw academicSelectionError(
+      "academicProgramId",
+      "Selected academic programme is not valid for the chosen institution."
+    );
+  }
+
+  const matchingRegulations = (structure.regulations || []).filter(
+    (row) =>
+      row.institution_id === institution.id && row.academic_program_id === program.id
+  );
+  let validatedRegulationId = null;
+  if (matchingRegulations.length > 0) {
+    if (!input.regulationId) {
+      throw academicSelectionError("regulationId", "Regulation is required.");
+    }
+    const regulation = matchingRegulations.find((row) => row.id === input.regulationId);
+    if (!regulation) {
+      throw academicSelectionError(
+        "regulationId",
+        "Selected regulation is not valid for the chosen programme."
+      );
+    }
+    validatedRegulationId = regulation.id;
+  } else if (input.regulationId) {
+    throw academicSelectionError(
+      "regulationId",
+      "No active regulation matches the selected programme."
+    );
+  }
+
+  const academicYear = (structure.academicYears || []).find(
+    (row) => row.id === input.academicYearId && row.academic_program_id === program.id
+  );
+  if (!academicYear) {
+    throw academicSelectionError(
+      "academicYearId",
+      "Selected academic year is not valid for the chosen programme."
+    );
+  }
+
+  const semester = (structure.semesters || []).find(
+    (row) => row.id === input.semesterId && row.academic_year_id === academicYear.id
+  );
+  if (!semester) {
+    throw academicSelectionError(
+      "semesterId",
+      "Selected semester is not valid for the chosen academic year."
+    );
+  }
+
+  return validatedRegulationId;
+}
+
+async function validateFacultyAcademicSelection(input, resolvedDeps) {
+  const academicRepo = resolvedDeps.academicRepo || defaultAcademicRepository;
+  const structure = await academicRepo.listActiveAcademicStructure();
+
+  const institution = (structure.institutions || []).find(
+    (row) => row.id === input.institutionId
+  );
+  if (!institution) {
+    throw academicSelectionError("institutionId", "Selected institution is not available.");
+  }
+
+  const department = (structure.departments || []).find(
+    (row) => row.id === input.departmentId && row.institution_id === institution.id
+  );
+  if (!department) {
+    throw academicSelectionError(
+      "departmentId",
+      "Selected department is not valid for the chosen institution."
+    );
+  }
+}
+
 /**
  * Creates the student profile, student role and academic placement for a
  * verified Firebase user. The UID, email and role come from the server only.
@@ -102,6 +210,13 @@ export async function createSessionService({ idToken, deps }) {
  */
 export async function registerStudentService({ context, input, deps }) {
   assertEmailVerified(context);
+  if (context.role === "admin") {
+    throw new AppError(
+      "ALREADY_ADMIN",
+      "Administrator accounts cannot be converted to student profiles.",
+      { status: 403 }
+    );
+  }
   if (context.profile) {
     throw new AppError(
       "PROFILE_ALREADY_EXISTS",
@@ -118,6 +233,8 @@ export async function registerStudentService({ context, input, deps }) {
   }
 
   const resolvedDeps = deps || getDefaultAuthDeps();
+  const validatedRegulationId = await validateStudentAcademicSelection(input, resolvedDeps);
+
   try {
     await resolvedDeps.repo.createStudentAccount({
       firebaseUid: context.uid,
@@ -126,7 +243,7 @@ export async function registerStudentService({ context, input, deps }) {
       institutionId: input.institutionId,
       departmentId: input.departmentId,
       academicProgramId: input.academicProgramId,
-      regulationId: input.regulationId,
+      regulationId: validatedRegulationId,
       academicYearId: input.academicYearId,
       semesterId: input.semesterId,
       rollNumber: input.rollNumber || null,
@@ -170,13 +287,6 @@ export async function registerStudentService({ context, input, deps }) {
  */
 export async function submitFacultyRequestService({ context, input, deps }) {
   if (context) {
-    if (context.emailVerified !== true) {
-      throw new AppError(
-        "EMAIL_NOT_VERIFIED",
-        "Verify your email address before submitting a faculty request.",
-        { status: 403 }
-      );
-    }
     if (context.profile && context.profile.account_status !== "active") {
       throw new AppError(
         "ACCOUNT_INACTIVE",
@@ -208,6 +318,7 @@ export async function submitFacultyRequestService({ context, input, deps }) {
   }
 
   const resolvedDeps = deps || getDefaultAuthDeps();
+  await validateFacultyAcademicSelection(input, resolvedDeps);
   const firebaseUid = context?.uid || null;
   const email = input.email.toLowerCase();
 
@@ -216,22 +327,48 @@ export async function submitFacultyRequestService({ context, input, deps }) {
     email,
   });
   if (existing) {
-    throw new AppError(
-      "REQUEST_ALREADY_PENDING",
-      "A pending faculty request already exists for this account or email.",
-      { status: 409 }
-    );
+    // Idempotent recovery: returning the existing pending request lets a
+    // partially completed registration finish without creating a duplicate.
+    return {
+      request: {
+        id: existing.id,
+        status: existing.request_status,
+        email: existing.email,
+      },
+      alreadyPending: true,
+    };
   }
 
-  const request = await resolvedDeps.repo.createFacultyRequest({
-    firebaseUid,
-    email,
-    fullName: input.fullName,
-    institutionId: input.institutionId,
-    departmentId: input.departmentId,
-    designation: input.designation || null,
-    notes: input.notes || null,
-  });
+  let request;
+  try {
+    request = await resolvedDeps.repo.createFacultyRequest({
+      firebaseUid,
+      email,
+      fullName: input.fullName,
+      institutionId: input.institutionId,
+      departmentId: input.departmentId,
+      designation: input.designation || null,
+      notes: input.notes || null,
+    });
+  } catch (error) {
+    if (error?.category === "conflict") {
+      const recovered = await resolvedDeps.repo.findPendingFacultyRequest({
+        firebaseUid,
+        email,
+      });
+      if (recovered) {
+        return {
+          request: {
+            id: recovered.id,
+            status: recovered.request_status,
+            email: recovered.email,
+          },
+          alreadyPending: true,
+        };
+      }
+    }
+    throw error;
+  }
 
   return {
     request: {
@@ -243,28 +380,74 @@ export async function submitFacultyRequestService({ context, input, deps }) {
 }
 
 /**
- * Lists faculty requests for administrators.
+ * Lists faculty requests for administrators, enriched with activation and assignment state.
  * @param {{ context: any, status?: string, deps?: any }} params
  */
 export async function listFacultyRequestsService({ context, status, deps }) {
   assertAdmin(context);
   const resolvedDeps = deps || getDefaultAuthDeps();
   const requests = await resolvedDeps.repo.listFacultyRequests({ status });
+  const canLoadFacultyProfiles =
+    typeof resolvedDeps.repo.listAllFacultyProfilesWithAssignments === "function";
+  const facultyProfiles = canLoadFacultyProfiles
+    ? await resolvedDeps.repo.listAllFacultyProfilesWithAssignments()
+    : [];
+
+  const facultyByUid = new Map();
+  const facultyByEmail = new Map();
+  for (const fp of facultyProfiles || []) {
+    const profile = Array.isArray(fp.profiles) ? fp.profiles[0] : fp.profiles;
+    if (profile?.email) {
+      facultyByEmail.set(profile.email.toLowerCase(), fp);
+    }
+    if (profile?.firebase_uid) {
+      facultyByUid.set(profile.firebase_uid, fp);
+    }
+  }
+
   return {
-    requests: requests.map((request) => ({
-      id: request.id,
-      firebaseUidAttached: Boolean(request.firebase_uid),
-      email: request.email,
-      fullName: request.full_name,
-      institutionId: request.institution_id,
-      departmentId: request.department_id,
-      designation: request.designation || null,
-      notes: request.notes || null,
-      status: request.request_status,
-      rejectionReason: request.rejection_reason || null,
-      reviewedBy: request.reviewed_by || null,
-      reviewedAt: request.reviewed_at || null,
-    })),
+    requests: requests.map((request) => {
+      const matchedFaculty =
+        (request.firebase_uid && facultyByUid.get(request.firebase_uid)) ||
+        (request.email && facultyByEmail.get(request.email.toLowerCase())) ||
+        null;
+      const assignments = (matchedFaculty?.faculty_assignments || []).map((a) => ({
+        id: a.id,
+        subjectOfferingId: a.subject_offering_id,
+        studentGroupScope: a.student_group_scope || null,
+        canViewStudentProgress: a.can_view_student_progress === true,
+        isActive: a.is_active === true,
+        assignedAt: a.assigned_at || null,
+      }));
+      const activeCount = assignments.filter((a) => a.isActive).length;
+
+      let activationStatus = "awaiting_approval";
+      if (request.request_status === "rejected") {
+        activationStatus = "rejected";
+      } else if (request.request_status === "approved") {
+        activationStatus = "active";
+      }
+
+      return {
+        id: request.id,
+        firebaseUidAttached: Boolean(request.firebase_uid),
+        email: request.email,
+        fullName: request.full_name,
+        institutionId: request.institution_id,
+        departmentId: request.department_id,
+        designation: request.designation || null,
+        notes: request.notes || null,
+        status: request.request_status,
+        rejectionReason: request.rejection_reason || null,
+        reviewedBy: request.reviewed_by || null,
+        reviewedAt: request.reviewed_at || null,
+        facultyProfileId: matchedFaculty?.id || null,
+        approvalStatus: matchedFaculty?.approval_status || null,
+        activationStatus,
+        activeAssignmentCount: activeCount,
+        assignments,
+      };
+    }),
   };
 }
 
@@ -310,6 +493,7 @@ export async function reviewFacultyRequestService({ context, requestId, input, d
   if (!existingProfile && request.email) {
     existingProfile = await resolvedDeps.repo.findProfileByEmail(request.email);
   }
+  let relinkFirebaseUid = false;
   if (existingProfile) {
     if (existingProfile.account_status !== "active") {
       throw new AppError(
@@ -326,6 +510,35 @@ export async function reviewFacultyRequestService({ context, requestId, input, d
         { status: 409 }
       );
     }
+    if (
+      request.firebase_uid &&
+      existingProfile.firebase_uid &&
+      existingProfile.firebase_uid !== request.firebase_uid
+    ) {
+      let oldUidExists = null;
+      if (typeof resolvedDeps.auth?.getUser === "function") {
+        try {
+          await resolvedDeps.auth.getUser(existingProfile.firebase_uid);
+          oldUidExists = true;
+        } catch (err) {
+          if (err?.code === "auth/user-not-found") {
+            oldUidExists = false;
+          } else {
+            throw err;
+          }
+        }
+      }
+      if (oldUidExists === true) {
+        throw new AppError(
+          "ACCOUNT_UID_CONFLICT",
+          "An active account with this email already exists under a different sign-in identity.",
+          { status: 409 }
+        );
+      }
+      if (oldUidExists === false) {
+        relinkFirebaseUid = true;
+      }
+    }
   } else if (request.firebase_uid) {
     // No profile exists yet; the repository creates an active profile on approval.
   } else {
@@ -339,6 +552,7 @@ export async function reviewFacultyRequestService({ context, requestId, input, d
   const approved = await resolvedDeps.repo.approveFacultyRequest({
     request,
     actorProfileId: context.profile.id,
+    relinkFirebaseUid,
   });
 
   return {
@@ -411,6 +625,69 @@ export async function assignFacultyService({ context, input, deps }) {
 }
 
 /**
+ * Lists all faculty profiles and assignments for administrator management.
+ * @param {{ context: any, deps?: any }} params
+ */
+export async function listAdminFacultyAssignmentsService({ context, deps }) {
+  assertAdmin(context);
+  const resolvedDeps = deps || getDefaultAuthDeps();
+  const profiles = await resolvedDeps.repo.listAllFacultyProfilesWithAssignments();
+  return {
+    faculty: (profiles || []).map((fp) => {
+      const profile = Array.isArray(fp.profiles) ? fp.profiles[0] : fp.profiles;
+      const assignments = (fp.faculty_assignments || []).map((a) => ({
+        id: a.id,
+        subjectOfferingId: a.subject_offering_id,
+        studentGroupScope: a.student_group_scope || null,
+        canViewStudentProgress: a.can_view_student_progress === true,
+        isActive: a.is_active === true,
+        assignedAt: a.assigned_at || null,
+      }));
+      return {
+        facultyProfileId: fp.id,
+        profileId: fp.profile_id,
+        fullName: profile?.full_name || "Faculty",
+        email: profile?.email || "",
+        accountStatus: profile?.account_status || "active",
+        institutionId: fp.institution_id,
+        primaryDepartmentId: fp.primary_department_id,
+        designation: fp.designation || null,
+        approvalStatus: fp.approval_status,
+        approvedAt: fp.approved_at || null,
+        activeAssignmentCount: assignments.filter((a) => a.isActive).length,
+        assignments,
+      };
+    }),
+  };
+}
+
+/**
+ * Updates an existing faculty assignment (active toggle, group scope, progress flag).
+ * @param {{ context: any, assignmentId: string, input: any, deps?: any }} params
+ */
+export async function updateFacultyAssignmentService({ context, assignmentId, input, deps }) {
+  assertAdmin(context);
+  const resolvedDeps = deps || getDefaultAuthDeps();
+  const assignment = await resolvedDeps.repo.updateFacultyAssignment({
+    assignmentId,
+    isActive: input.isActive,
+    studentGroupScope: input.studentGroupScope,
+    canViewStudentProgress: input.canViewStudentProgress,
+    actorProfileId: context.profile.id,
+  });
+  return {
+    assignment: {
+      id: assignment.id,
+      facultyProfileId: assignment.faculty_profile_id,
+      subjectOfferingId: assignment.subject_offering_id,
+      studentGroupScope: assignment.student_group_scope || null,
+      canViewStudentProgress: assignment.can_view_student_progress === true,
+      isActive: assignment.is_active === true,
+    },
+  };
+}
+
+/**
  * Lists only the approved faculty member's own assignments.
  * @param {{ context: any, deps?: any }} params
  */
@@ -470,3 +747,4 @@ export async function logoutService({ request, deps }) {
  * is exported for future modules.
  */
 export { assertActiveProfile };
+

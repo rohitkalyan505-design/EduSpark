@@ -227,7 +227,7 @@ export async function createStudentAccount(input, client) {
         institution_id: input.institutionId,
         department_id: input.departmentId,
         academic_program_id: input.academicProgramId,
-        regulation_id: input.regulationId,
+        regulation_id: input.regulationId || null,
         academic_year_id: input.academicYearId,
         semester_id: input.semesterId,
         roll_number: input.rollNumber || null,
@@ -315,6 +315,37 @@ export async function findPendingFacultyRequest(identity, client) {
 }
 
 /**
+ * Finds the most recent faculty request (pending or rejected) by Firebase UID or email.
+ * @param {{ firebaseUid?: string | null, email?: string | null }} identity
+ * @param {any} [client]
+ */
+export async function findLatestFacultyRequest(identity, client) {
+  const db = getClient(client);
+  if (identity?.firebaseUid) {
+    const { data, error } = await db
+      .from("faculty_requests")
+      .select("*")
+      .eq("firebase_uid", identity.firebaseUid)
+      .order("reviewed_at", { ascending: false, nullsFirst: true })
+      .limit(1)
+      .maybeSingle();
+    const row = unwrap({ data, error });
+    if (row) return row;
+  }
+  if (identity?.email) {
+    const { data, error } = await db
+      .from("faculty_requests")
+      .select("*")
+      .eq("email", identity.email.toLowerCase())
+      .order("reviewed_at", { ascending: false, nullsFirst: true })
+      .limit(1)
+      .maybeSingle();
+    return unwrap({ data, error });
+  }
+  return null;
+}
+
+/**
  * Finds a faculty request by id.
  * @param {string} requestId
  * @param {any} [client]
@@ -360,6 +391,7 @@ export async function approveFacultyRequest(input, client) {
   if (!profile) {
     profile = await findProfileByEmail(request.email, db);
   }
+  let relinkedUid = false;
   if (!profile) {
     if (!request.firebase_uid) {
       throw new RepositoryError("not_found", "Faculty request has no linked account");
@@ -379,6 +411,20 @@ export async function approveFacultyRequest(input, client) {
     profile = created;
   } else if (profile.account_status !== "active") {
     throw new RepositoryError("conflict", "Account is not active");
+  } else if (
+    input.relinkFirebaseUid === true &&
+    request.firebase_uid &&
+    profile.firebase_uid !== request.firebase_uid
+  ) {
+    const { data: relinked, error: relinkError } = await db
+      .from("profiles")
+      .update({ firebase_uid: request.firebase_uid })
+      .eq("id", profile.id)
+      .select("*")
+      .single();
+    if (relinkError) throw mapRepositoryError(relinkError);
+    profile = relinked;
+    relinkedUid = true;
   }
 
   const roleId = await getRoleIdByCode("faculty", db);
@@ -426,14 +472,15 @@ export async function approveFacultyRequest(input, client) {
     action: "faculty_request_approved",
     target_table: "faculty_requests",
     target_id: request.id,
-    metadata: { profileId: profile.id, facultyRoleGranted: true },
+    metadata: { profileId: profile.id, facultyRoleGranted: true, relinkedUid },
   });
 
   await db.from("notifications").insert({
     recipient_profile_id: profile.id,
     category: "approval",
     title: "Faculty access approved",
-    message: "Your faculty access request was approved. You can now open the faculty dashboard.",
+    message:
+      "Your faculty access request has been approved for your department. You can now open the faculty workspace and upload academic resources for subjects in your department.",
     action_url: "/faculty/dashboard",
   });
 
@@ -538,3 +585,315 @@ export async function listFacultyAssignmentsByProfile(facultyProfileId, client) 
     .order("assigned_at", { ascending: false });
   return unwrap({ data, error }) || [];
 }
+
+/**
+ * Lists all faculty profiles with their profile metadata and assignments for admin review.
+ * @param {any} [client]
+ */
+export async function listAllFacultyProfilesWithAssignments(client) {
+  const db = getClient(client);
+  const { data, error } = await db
+    .from("faculty_profiles")
+    .select(
+      "*, profiles:profile_id ( id, firebase_uid, email, full_name, account_status ), faculty_assignments ( id, subject_offering_id, student_group_scope, can_view_student_progress, is_active, assigned_at )"
+    )
+    .order("approved_at", { ascending: false, nullsFirst: false });
+  return unwrap({ data, error }) || [];
+}
+
+/**
+ * Updates an existing faculty assignment (active toggle, group scope, or progress flag).
+ * @param {{ assignmentId: string, isActive?: boolean, studentGroupScope?: string | null, canViewStudentProgress?: boolean, actorProfileId: string }} input
+ * @param {any} [client]
+ */
+export async function updateFacultyAssignment(input, client) {
+  const db = getClient(client);
+  const changes = {};
+  if (typeof input.isActive === "boolean") changes.is_active = input.isActive;
+  if (input.studentGroupScope !== undefined) {
+    changes.student_group_scope = input.studentGroupScope || null;
+  }
+  if (typeof input.canViewStudentProgress === "boolean") {
+    changes.can_view_student_progress = input.canViewStudentProgress;
+  }
+  const { data, error } = await db
+    .from("faculty_assignments")
+    .update(changes)
+    .eq("id", input.assignmentId)
+    .select("*")
+    .single();
+  const assignment = unwrap({ data, error });
+
+  await db.from("audit_logs").insert({
+    actor_profile_id: input.actorProfileId,
+    actor_role: "admin",
+    action: "faculty_assignment_updated",
+    target_table: "faculty_assignments",
+    target_id: assignment.id,
+    metadata: changes,
+  });
+
+  return assignment;
+}
+
+/**
+ * Idempotently provisions an administrator profile and assigns the seeded
+ * `admin` role. Used only by the trusted server-side bootstrap script.
+ * Never exposed as a public route. Prevents duplicate profiles and roles.
+ * @param {{
+ *   firebaseUid: string,
+ *   email: string,
+ *   fullName: string,
+ * }} input
+ * @param {any} [client]
+ * @returns {Promise<{ profile: any, created: boolean }>}
+ */
+export async function ensureAdminAccount(input, client) {
+  const db = getClient(client);
+
+  let profile = await findProfileByFirebaseUid(input.firebaseUid, db);
+  let created = false;
+
+  if (!profile) {
+    profile = await findProfileByEmail(input.email, db);
+    if (profile && profile.firebase_uid !== input.firebaseUid) {
+      throw new RepositoryError(
+        "conflict",
+        "This email is already linked to a different Firebase identity."
+      );
+    }
+  }
+
+  if (!profile) {
+    const { data, error } = await db
+      .from("profiles")
+      .insert({
+        firebase_uid: input.firebaseUid,
+        email: input.email.toLowerCase(),
+        full_name: input.fullName,
+        account_status: "active",
+        email_verified: true,
+      })
+      .select("*")
+      .single();
+    if (error) throw mapRepositoryError(error);
+    profile = data;
+    created = true;
+  } else {
+    const updates = {};
+    if (profile.account_status !== "active") updates.account_status = "active";
+    if (profile.email_verified !== true) updates.email_verified = true;
+    if (!profile.full_name && input.fullName) updates.full_name = input.fullName;
+    if (Object.keys(updates).length > 0) {
+      const { data, error } = await db
+        .from("profiles")
+        .update(updates)
+        .eq("id", profile.id)
+        .select("*")
+        .maybeSingle();
+      if (error) throw mapRepositoryError(error);
+      profile = data || { ...profile, ...updates };
+    }
+  }
+
+  const roleId = await getRoleIdByCode("admin", db);
+  const { error: roleError } = await db.from("user_roles").upsert(
+    {
+      profile_id: profile.id,
+      role_id: roleId,
+      assigned_by: null,
+      is_active: true,
+    },
+    { onConflict: "profile_id,role_id" }
+  );
+  if (roleError) throw mapRepositoryError(roleError);
+
+  if (created) {
+    await db.from("account_status_history").insert({
+      profile_id: profile.id,
+      previous_status: null,
+      new_status: "active",
+      reason: "Initial administrator provisioning (Phase 6.3)",
+      changed_by: null,
+    });
+    await db.from("audit_logs").insert({
+      actor_profile_id: profile.id,
+      actor_role: "admin",
+      action: "admin_account_provisioned",
+      target_table: "profiles",
+      target_id: profile.id,
+      metadata: {
+        firebaseUid: input.firebaseUid,
+        email: input.email.toLowerCase(),
+      },
+    });
+  }
+
+  return { profile, created };
+}
+
+/**
+ * Lists notifications for a profile, newest first.
+ * @param {string} profileId
+ * @param {any} [client]
+ */
+export async function listNotificationsByProfile(profileId, client) {
+  const { data, error } = await getClient(client)
+    .from("notifications")
+    .select("*")
+    .eq("recipient_profile_id", profileId)
+    .order("created_at", { ascending: false });
+  return unwrap({ data, error }) || [];
+}
+
+/**
+ * Marks one notification as read.
+ * @param {string} notificationId
+ * @param {string} profileId
+ * @param {any} [client]
+ */
+export async function markNotificationRead(notificationId, profileId, client) {
+  const { data, error } = await getClient(client)
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("id", notificationId)
+    .eq("recipient_profile_id", profileId)
+    .select("*")
+    .maybeSingle();
+  return unwrap({ data, error });
+}
+
+/**
+ * Marks all notifications for a profile as read.
+ * @param {string} profileId
+ * @param {any} [client]
+ */
+export async function markAllNotificationsRead(profileId, client) {
+  const { error } = await getClient(client)
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("recipient_profile_id", profileId)
+    .is("read_at", null);
+  if (error) throw mapRepositoryError(error);
+}
+
+/**
+ * Lists bookmarks for a profile with joined resource/question info.
+ * @param {string} profileId
+ * @param {any} [client]
+ */
+export async function listBookmarksByProfile(profileId, client) {
+  const { data, error } = await getClient(client)
+    .from("bookmarks")
+    .select("*, resources ( id, title, resource_type ), questions ( id, prompt_text )")
+    .eq("profile_id", profileId)
+    .order("created_at", { ascending: false });
+  return unwrap({ data, error }) || [];
+}
+
+/**
+ * Creates a bookmark for a resource or question.
+ * @param {{ profileId: string, resourceId?: string | null, questionId?: string | null }} input
+ * @param {any} [client]
+ */
+export async function createBookmark(input, client) {
+  const { data, error } = await getClient(client)
+    .from("bookmarks")
+    .insert({
+      profile_id: input.profileId,
+      resource_id: input.resourceId || null,
+      question_id: input.questionId || null,
+    })
+    .select("*")
+    .single();
+  return unwrap({ data, error });
+}
+
+/**
+ * Removes a bookmark owned by a profile.
+ * @param {string} bookmarkId
+ * @param {string} profileId
+ * @param {any} [client]
+ */
+export async function deleteBookmark(bookmarkId, profileId, client) {
+  const { error } = await getClient(client)
+    .from("bookmarks")
+    .delete()
+    .eq("id", bookmarkId)
+    .eq("profile_id", profileId);
+  if (error) throw mapRepositoryError(error);
+}
+
+/**
+ * Lists topic performance rows for a student profile.
+ * @param {string} studentProfileId
+ * @param {any} [client]
+ */
+export async function listTopicPerformanceByStudent(studentProfileId, client) {
+  const { data, error } = await getClient(client)
+    .from("topic_performance")
+    .select("*, topics ( id, title, syllabus_unit_id )")
+    .eq("student_profile_id", studentProfileId)
+    .order("accuracy_pct", { ascending: true });
+  return unwrap({ data, error }) || [];
+}
+
+/**
+ * Lists learning recommendations for a student profile.
+ * @param {string} studentProfileId
+ * @param {any} [client]
+ */
+export async function listLearningRecommendationsByStudent(studentProfileId, client) {
+  const { data, error } = await getClient(client)
+    .from("learning_recommendations")
+    .select("*, topics ( id, title )")
+    .eq("student_profile_id", studentProfileId)
+    .eq("is_resolved", false)
+    .order("priority_score", { ascending: false });
+  return unwrap({ data, error }) || [];
+}
+
+/**
+ * Lists study plans for a student profile.
+ * @param {string} studentProfileId
+ * @param {any} [client]
+ */
+export async function listStudyPlansByStudent(studentProfileId, client) {
+  const { data, error } = await getClient(client)
+    .from("study_plans")
+    .select("*")
+    .eq("student_profile_id", studentProfileId)
+    .order("created_at", { ascending: false });
+  return unwrap({ data, error }) || [];
+}
+
+/**
+ * Lists study tasks for a plan.
+ * @param {string} studyPlanId
+ * @param {any} [client]
+ */
+export async function listStudyTasksByPlan(studyPlanId, client) {
+  const { data, error } = await getClient(client)
+    .from("study_tasks")
+    .select("*")
+    .eq("study_plan_id", studyPlanId)
+    .order("scheduled_date", { ascending: true });
+  return unwrap({ data, error }) || [];
+}
+
+export async function createNotification(input, client) {
+  const db = getClient(client);
+  const { data, error } = await db
+    .from("notifications")
+    .insert({
+      recipient_profile_id: input.recipientProfileId,
+      category: input.category || "system",
+      title: input.title,
+      message: input.message,
+      action_url: input.actionUrl || null,
+    })
+    .select("*")
+    .single();
+  return unwrap({ data, error });
+}
+

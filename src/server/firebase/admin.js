@@ -1,12 +1,9 @@
-import { cert, getApp, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { ConfigurationError } from "@/server/errors";
 
 const ADMIN_APP_NAME = "eduspark-admin";
 
 /**
  * Reads server-only Firebase Admin configuration from environment variables.
- * Values are never logged and never returned to clients.
  * @returns {{ projectId: string, clientEmail: string, privateKey: string }}
  */
 export function getFirebaseAdminConfig() {
@@ -35,8 +32,7 @@ export function normalizePrivateKey(privateKey) {
 }
 
 /**
- * Returns true when every required Firebase Admin field is set and is not a
- * placeholder copied from .env.example.
+ * Returns true when every required Firebase Admin field is set.
  * @param {{ projectId?: string, clientEmail?: string, privateKey?: string }} config
  * @returns {boolean}
  */
@@ -58,9 +54,25 @@ export function isFirebaseAdminConfigured(config) {
 }
 
 /**
- * Returns the Firebase Admin Auth instance, creating the Admin app lazily.
- * Throws ConfigurationError with a safe message when config is missing.
- * @returns {import("firebase-admin/auth").Auth}
+ * Lazily loads firebase-admin modules at runtime to avoid bundler external-ESM issues.
+ * @returns {{ cert: Function, getApp: Function, getApps: Function, initializeApp: Function, getAuth: Function }}
+ */
+function loadFirebaseAdmin() {
+  // Use runtime require so the ESM-only transitive deps (jose) load via Node's
+  // native require(esm) support instead of the bundler's external-import shim.
+  const appMod = require("firebase-admin/app");
+  const authMod = require("firebase-admin/auth");
+  return {
+    cert: appMod.cert,
+    getApp: appMod.getApp,
+    getApps: appMod.getApps,
+    initializeApp: appMod.initializeApp,
+    getAuth: authMod.getAuth,
+  };
+}
+
+/**
+ * @returns {any}
  */
 export function getFirebaseAdminAuth() {
   const config = getFirebaseAdminConfig();
@@ -70,6 +82,7 @@ export function getFirebaseAdminAuth() {
     );
   }
 
+  const { cert, getApp, getApps, initializeApp, getAuth } = loadFirebaseAdmin();
   const existingApp = getApps().find((app) => app.name === ADMIN_APP_NAME);
   const app =
     existingApp ||
@@ -88,23 +101,11 @@ export function getFirebaseAdminAuth() {
   return getAuth(app);
 }
 
-/**
- * Verifies a Firebase ID token with revocation checks enabled.
- * @param {string} idToken
- * @param {import("firebase-admin/auth").Auth} [authInstance]
- * @returns {Promise<import("firebase-admin/auth").DecodedIdToken>}
- */
 export async function verifyFirebaseIdToken(idToken, authInstance) {
   const auth = authInstance || getFirebaseAdminAuth();
   return auth.verifyIdToken(idToken, true);
 }
 
-/**
- * Verifies a Firebase session cookie with revocation checks enabled.
- * @param {string} sessionCookie
- * @param {import("firebase-admin/auth").Auth} [authInstance]
- * @returns {Promise<import("firebase-admin/auth").DecodedIdToken>}
- */
 export async function verifyFirebaseSessionCookie(sessionCookie, authInstance) {
   const auth = authInstance || getFirebaseAdminAuth();
   return auth.verifySessionCookie(sessionCookie, true);

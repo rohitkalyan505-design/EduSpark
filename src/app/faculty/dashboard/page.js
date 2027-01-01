@@ -112,7 +112,7 @@ export default async function FacultyDashboardPage() {
           ) : null}
         </section>
 
-        <section className="rounded-xl border border-border-subtle bg-background p-5 sm:p-6">
+        <section id="assigned-subjects" className="scroll-mt-24 rounded-xl border border-border-subtle bg-background p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-primary">Assigned subject offerings</h2>
             <span className="rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-semibold text-slate-600">
@@ -210,53 +210,41 @@ export default async function FacultyDashboardPage() {
         <section>
           <h2 className="text-lg font-bold text-primary">Faculty tools</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Content publishing and progress tools are planned for later phases. No assigned
-            students, classes or faculty statistics are invented here. Faculty cannot
-            access administrator-only academic catalog management.
+            Use these tools to manage academic content within your approved permissions.
+            Faculty cannot access administrator-only academic catalog management.
           </p>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {view.modules.map((module) => (
-              <article
-                key={module.key}
-                className="flex flex-col rounded-xl border border-border-subtle bg-background p-5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-base font-bold text-primary">{module.title}</h3>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-semibold text-slate-600">
-                    {module.status}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  {module.description}
-                </p>
-                <p className="mt-4 text-xs font-semibold text-slate-500">
-                  Not available yet
-                </p>
-              </article>
-            ))}
+            <Link href="/faculty/resources" className="rounded-xl border border-border-subtle bg-background p-5 transition-colors hover:border-accent/40">
+              <h3 className="text-base font-bold text-primary">Academic Resource Management</h3>
+              <p className="mt-2 text-sm text-slate-600">Prepare and track academic resource submissions.</p>
+            </Link>
+            <Link href="/faculty/profile" className="rounded-xl border border-border-subtle bg-background p-5 transition-colors hover:border-accent/40">
+              <h3 className="text-base font-bold text-primary">Profile</h3>
+              <p className="mt-2 text-sm text-slate-600">View your faculty profile and approval status.</p>
+            </Link>
           </div>
         </section>
 
         <section className="rounded-xl border border-border-subtle bg-background p-5 sm:p-6">
           <h2 className="text-lg font-bold text-primary">Help and next steps</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Recent activity and notifications are not shown because content and assignment
-            workflows are not active yet. If an assignment is missing, an administrator
-            must add it.
+            Submit notes, question papers, and learning resources for your assigned subjects
+            from Academic Resource Management. If a subject assignment is missing, contact an
+            administrator.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
+            <Link
+              href="/faculty/resources"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Manage resources
+            </Link>
             <Link
               href="/contact"
               className="rounded-lg border border-border-subtle bg-surface px-4 py-2 text-sm font-semibold text-primary hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Contact and help
-            </Link>
-            <Link
-              href="/"
-              className="rounded-lg border border-border-subtle bg-surface px-4 py-2 text-sm font-semibold text-primary hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              About EduSpark
             </Link>
           </div>
         </section>
@@ -264,3 +252,4 @@ export default async function FacultyDashboardPage() {
     </WorkspaceShell>
   );
 }
+

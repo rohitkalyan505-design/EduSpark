@@ -84,7 +84,7 @@ const ENTITY_CONFIG = {
   },
   syllabusUnit: {
     table: "syllabus_units",
-    select: "*, subject_offerings ( id, subject_id )",
+    select: "*, subject_offerings ( id, subject_id, subjects ( subject_code, name ) )",
     searchColumns: ["title", "description"],
     filters: { subjectOfferingId: "subject_offering_id" },
     order: [["unit_number", true]],
@@ -366,3 +366,4 @@ export async function listAcademicOptions(client) {
     syllabusUnits: unwrap(syllabusUnits) || [],
   };
 }
+

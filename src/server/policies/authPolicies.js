@@ -186,6 +186,70 @@ export function canAccessOffering(context, subjectOfferingId, assignments) {
 }
 
 /**
+ * Authorizes an approved faculty member to contribute content for any active
+ * subject offering within their approved department. Never trusts a
+ * client-supplied department id; always compares the offering's persisted
+ * department_id against context.facultyProfile.primary_department_id.
+ * @param {any} context
+ * @param {{ id?: string, department_id?: string, is_active?: boolean } | null} subjectOffering
+ */
+export function assertFacultyDepartmentOfferingAccess(context, subjectOffering) {
+  assertFacultyApproved(context);
+  const approvedDepartmentId = context.facultyProfile?.primary_department_id;
+  if (!approvedDepartmentId) {
+    throw new AppError(
+      "FORBIDDEN_DEPARTMENT",
+      "Your faculty profile is missing an approved department. Contact an administrator.",
+      { status: 403 }
+    );
+  }
+  if (!subjectOffering) {
+    throw new AppError("NOT_FOUND", "Subject offering was not found.", {
+      status: 404,
+    });
+  }
+  if (subjectOffering.is_active === false) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "The selected subject offering is not active.",
+      { status: 400 }
+    );
+  }
+  if (subjectOffering.department_id !== approvedDepartmentId) {
+    throw new AppError(
+      "FORBIDDEN_DEPARTMENT",
+      "You can only upload or manage content for subjects in your approved department.",
+      { status: 403 }
+    );
+  }
+  return true;
+}
+
+/**
+ * Resolves the canonical faculty access state from trusted server records.
+ * Department-based model: approved faculty with a linked faculty_profile have
+ * immediate workspace access for their approved department without requiring
+ * individual subject assignments.
+ * @param {any} context
+ * @returns {"pending" | "approved" | "approved_unlinked" | "rejected" | "suspended"}
+ */
+export function getFacultyAccessState(context) {
+  const approval =
+    context?.facultyProfile?.approval_status ||
+    context?.facultyRequest?.request_status ||
+    "pending";
+  if (approval === "rejected") return "rejected";
+  if (approval === "suspended") return "suspended";
+  if (approval === "approved") {
+    if (context?.facultyProfile?.approval_status === "approved") {
+      return "approved";
+    }
+    return "approved_unlinked";
+  }
+  return "pending";
+}
+
+/**
  * Returns the redirect path for an auth context, following the documented
  * role and account-status redirect table.
  * @param {any} context
@@ -194,7 +258,10 @@ export function canAccessOffering(context, subjectOfferingId, assignments) {
 export function getRedirectPathForContext(context) {
   if (!context || !context.uid) return "/login";
   if (context.emailVerified !== true) return "/verify-email";
-  if (!context.profile) return "/onboarding";
+  if (!context.profile) {
+    if (context.facultyRequest) return "/faculty-status";
+    return "/onboarding";
+  }
 
   const status = context.profile.account_status;
   if (status === "pending") return "/account-status";
@@ -206,7 +273,7 @@ export function getRedirectPathForContext(context) {
   if (context.role === "admin") return "/admin/dashboard";
   if (context.role === "student") return "/student/dashboard";
   if (context.role === "faculty") {
-    if (context.facultyProfile?.approval_status === "approved") {
+    if (getFacultyAccessState(context) === "approved" && context.facultyProfile?.approval_status === "approved") {
       return "/faculty/dashboard";
     }
     return "/faculty-status";
@@ -254,6 +321,17 @@ export function sanitizeAuthContext(context) {
           primaryDepartmentId: context.facultyProfile.primary_department_id,
           designation: context.facultyProfile.designation || null,
           approvalStatus: context.facultyProfile.approval_status,
+          accessState: getFacultyAccessState(context),
+          activeAssignmentCount: Array.isArray(context.facultyAssignments)
+            ? context.facultyAssignments.filter((row) => row && row.is_active !== false).length
+            : null,
+        }
+      : null,
+    facultyRequest: context.facultyRequest
+      ? {
+          id: context.facultyRequest.id,
+          status: context.facultyRequest.request_status,
+          rejectionReason: context.facultyRequest.rejection_reason || null,
         }
       : null,
     entitlement: context.entitlement
@@ -265,3 +343,4 @@ export function sanitizeAuthContext(context) {
       : null,
   };
 }
+

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOutFirebaseClient } from "@/lib/firebase/client";
+import { clearHeaderSessionCache } from "@/lib/auth/sessionHeaderCache";
+import { LogOutIcon } from "@/components/icons/EduSparkIcons";
 
 export default function LogoutButton({ className }) {
   const router = useRouter();
@@ -18,6 +20,7 @@ export default function LogoutButton({ className }) {
     } catch {
       // The server cookie clear is preferred; the redirect still happens.
     }
+    clearHeaderSessionCache();
     await signOutFirebaseClient();
     router.push("/login");
     router.refresh();
@@ -30,10 +33,11 @@ export default function LogoutButton({ className }) {
       disabled={busy}
       className={
         className ||
-        "rounded-lg border border-border-subtle bg-background px-4 py-2 text-sm font-semibold text-primary transition-colors hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+        "inline-flex items-center justify-center gap-2 rounded-xl border border-border-subtle bg-white px-4 py-2 text-sm font-medium text-primary transition-colors hover:border-indigo-brand/30 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-brand disabled:opacity-60"
       }
     >
-      {busy ? "Signing out..." : "Logout"}
+      <LogOutIcon className="h-4 w-4" />
+      <span>{busy ? "Signing out..." : "Logout"}</span>
     </button>
   );
 }

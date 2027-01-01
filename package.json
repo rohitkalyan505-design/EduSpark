@@ -2,6 +2,9 @@
   "name": "eduspark",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -26,9 +29,11 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "postcss": "^8.5.35",
     "tailwindcss": "4.3.3",
     "vitest": "^5.1.2"
   }

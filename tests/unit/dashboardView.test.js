@@ -202,7 +202,7 @@ describe("Phase 6 dashboard view models", () => {
     });
 
     expect(view.assignedOfferings).toEqual([]);
-    expect(view.assignmentNotice).toMatch(/no subject offerings are assigned/i);
+    expect(view.assignmentNotice).toMatch(/optional.*approved department/i);
   });
 
   it("handles faculty assignment load errors without fabricating offerings", () => {

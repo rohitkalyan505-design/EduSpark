@@ -27,3 +27,4 @@ export const ACADEMIC_ADMIN_SECTIONS = [
   },
   { key: "topics", label: "Topics", href: "/admin/academics/topics" },
 ];
+

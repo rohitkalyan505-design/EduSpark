@@ -3,6 +3,7 @@ import {
   handleCreateSession,
   handleFacultyRequest,
   handleGetMe,
+  handleGetSessionStatus,
   handleLogout,
   handleRegisterStudent,
 } from "@/server/http/authHandlers";
@@ -136,6 +137,117 @@ describe("authentication session flow", () => {
       deps
     );
     expect(after.status).toBe(401);
+  });
+
+  it("returns safe session status for unauthenticated and authenticated visitors", async () => {
+    const { deps } = createFakeAuthDeps();
+    const anonRes = await handleGetSessionStatus(
+      jsonRequest("/api/v1/auth/session", { method: "GET" }),
+      deps
+    );
+    expect(anonRes.status).toBe(200);
+    expect((await readJson(anonRes)).data).toEqual({
+      authenticated: false,
+      homeHref: "/",
+      user: null,
+    });
+
+    const adminRes = await handleGetSessionStatus(
+      jsonRequest("/api/v1/auth/session", { method: "GET", cookie: "session::token-admin" }),
+      deps
+    );
+    expect(adminRes.status).toBe(200);
+    const adminBody = await readJson(adminRes);
+    expect(adminBody.data.authenticated).toBe(true);
+    expect(adminBody.data.homeHref).toBe("/admin/dashboard");
+    expect(adminBody.data.user.role).toBe("admin");
+  });
+
+  it("rejects arbitrary academic UUIDs not present in the catalog and allows null regulation when none configured", async () => {
+    const { deps } = createFakeAuthDeps({ withoutRegulations: true });
+
+    const invalidRef = await handleRegisterStudent(
+      jsonRequest("/api/v1/auth/register-student", {
+        token: "token-new-user",
+        body: {
+          fullName: "New Student",
+          ...ACADEMIC_IDS,
+          institutionId: "99999999-9999-4999-8999-999999999999",
+          regulationId: null,
+          consentAccepted: true,
+        },
+      }),
+      deps
+    );
+    expect(invalidRef.status).toBe(400);
+    expect((await readJson(invalidRef)).error.code).toBe("INVALID_ACADEMIC_SELECTION");
+
+    const okNoReg = await handleRegisterStudent(
+      jsonRequest("/api/v1/auth/register-student", {
+        token: "token-new-user",
+        body: {
+          fullName: "New Student",
+          ...ACADEMIC_IDS,
+          regulationId: null,
+          consentAccepted: true,
+        },
+      }),
+      deps
+    );
+    expect(okNoReg.status).toBe(200);
+    const okBody = await readJson(okNoReg);
+    expect(okBody.data.user.studentProfile.regulationId).toBeNull();
+    expect(okBody.data.nextPath).toBe("/student/dashboard");
+  });
+
+  it("blocks pending faculty requests from student onboarding and redirects to /faculty-status", async () => {
+    const { deps } = createFakeAuthDeps();
+    const reqRes = await handleFacultyRequest(
+      jsonRequest("/api/v1/auth/faculty-request", {
+        token: "token-new-user",
+        body: {
+          fullName: "Pending Faculty",
+          email: "new@example.com",
+          institutionId: ACADEMIC_IDS.institutionId,
+          departmentId: ACADEMIC_IDS.departmentId,
+        },
+      }),
+      deps
+    );
+    expect(reqRes.status).toBe(200);
+
+    const sessionStatus = await handleGetSessionStatus(
+      jsonRequest("/api/v1/auth/session", { method: "GET", token: "token-new-user" }),
+      deps
+    );
+    expect(sessionStatus.status).toBe(200);
+    const body = await readJson(sessionStatus);
+    expect(body.data.homeHref).toBe("/faculty-status");
+  });
+
+  it("allows a newly registered unverified faculty applicant to submit a pending request and routes them to verify-email first", async () => {
+    const { deps } = createFakeAuthDeps();
+    const reqRes = await handleFacultyRequest(
+      jsonRequest("/api/v1/auth/faculty-request", {
+        token: "token-unverified",
+        body: {
+          fullName: "Unverified Faculty",
+          email: "unverified@example.com",
+          institutionId: ACADEMIC_IDS.institutionId,
+          departmentId: ACADEMIC_IDS.departmentId,
+        },
+      }),
+      deps
+    );
+    expect(reqRes.status).toBe(200);
+    expect((await readJson(reqRes)).data.request.status).toBe("pending");
+
+    const sessionStatus = await handleGetSessionStatus(
+      jsonRequest("/api/v1/auth/session", { method: "GET", token: "token-unverified" }),
+      deps
+    );
+    expect(sessionStatus.status).toBe(200);
+    expect((await readJson(sessionStatus)).data.homeHref).toBe("/verify-email");
   });
 
   it("never exposes admin registration", async () => {
@@ -291,8 +403,10 @@ describe("faculty self-request workflow", () => {
       }),
       deps
     );
-    expect(duplicate.status).toBe(409);
-    expect((await readJson(duplicate)).error.code).toBe("REQUEST_ALREADY_PENDING");
+    expect(duplicate.status).toBe(200);
+    const duplicateBody = await readJson(duplicate);
+    expect(duplicateBody.data.alreadyPending).toBe(true);
+    expect(duplicateBody.data.request.status).toBe("pending");
 
     const mismatch = await handleFacultyRequest(
       jsonRequest("/api/v1/auth/faculty-request", {

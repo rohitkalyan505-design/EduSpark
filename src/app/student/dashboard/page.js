@@ -11,6 +11,45 @@ export const metadata = {
   title: "Student Dashboard | EduSpark",
 };
 
+const STUDENT_MODULE_CARDS = [
+  {
+    key: "library",
+    title: "Examination Preparation Library",
+    href: "/student/library",
+    description: "Browse subjects, syllabus units, topics, and published study resources.",
+  },
+  {
+    key: "subjects",
+    title: "My Subjects",
+    href: "/student/subjects",
+    description: "View subject offerings configured for your department and semester.",
+  },
+  {
+    key: "practice",
+    title: "Practice & Assessments",
+    href: "/student/practice",
+    description: "Attempt published practice questions and review your scores.",
+  },
+  {
+    key: "progress",
+    title: "Academic Early-Support",
+    href: "/student/progress",
+    description: "Review topic-level mastery, weak areas, and revision recommendations.",
+  },
+  {
+    key: "planner",
+    title: "Study Planner",
+    href: "/student/planner",
+    description: "Generate and track personalized study tasks around your schedule.",
+  },
+  {
+    key: "bookmarks",
+    title: "Bookmarks",
+    href: "/student/bookmarks",
+    description: "Access your saved questions and study materials.",
+  },
+];
+
 export default async function StudentDashboardPage() {
   const state = await requirePageUser({ allowedRoles: ["student"] });
   if (state.status === "config_missing") return <ServiceUnavailable />;
@@ -29,6 +68,8 @@ export default async function StudentDashboardPage() {
     structureError,
   });
 
+  const profileComplete = Boolean(state.context.studentProfile);
+
   return (
     <WorkspaceShell
       title={`Welcome, ${view.name}`}
@@ -40,11 +81,17 @@ export default async function StudentDashboardPage() {
     >
       <div className="space-y-6">
         <section className="rounded-xl border border-border-subtle bg-background p-5 sm:p-6">
-          <h2 className="text-lg font-bold text-primary">Your academic overview</h2>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">
-            Your placement is read from your trusted student profile and the active
-            academic catalog managed by administrators.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-primary">Academic overview</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Your verified academic placement for CMR Engineering College.
+              </p>
+            </div>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+              {profileComplete ? "Profile complete" : "Onboarding pending"}
+            </span>
+          </div>
 
           {view.academicContext.items.length > 0 ? (
             <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -64,8 +111,7 @@ export default async function StudentDashboardPage() {
             </dl>
           ) : (
             <p className="mt-4 rounded-lg border border-border-subtle bg-surface p-4 text-sm text-slate-600">
-              No academic profile details are available yet. Complete onboarding once the
-              administrator catalog is configured.
+              No academic profile details are available yet.
             </p>
           )}
 
@@ -79,62 +125,25 @@ export default async function StudentDashboardPage() {
           ) : null}
         </section>
 
-        <section className="rounded-xl border border-border-subtle bg-background p-5 sm:p-6">
-          <h2 className="text-lg font-bold text-primary">Access status</h2>
-          <p className="mt-2 text-sm font-semibold text-slate-700">{view.access.label}</p>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">{view.access.note}</p>
-        </section>
-
         <section>
           <h2 className="text-lg font-bold text-primary">Study modules</h2>
           <p className="mt-1 text-sm text-slate-600">
-            These modules are planned for later phases. They are not active yet, and no
-            marks, CGPA, attendance, upcoming exams or progress values are invented here.
+            Select a module to browse available resources or manage your preparation.
           </p>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {view.modules.map((module) => (
-              <article
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {STUDENT_MODULE_CARDS.map((module) => (
+              <Link
                 key={module.key}
-                className="flex flex-col rounded-xl border border-border-subtle bg-background p-5"
+                href={module.href}
+                className="flex flex-col rounded-xl border border-border-subtle bg-background p-5 transition-colors hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-base font-bold text-primary">{module.title}</h3>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-semibold text-slate-600">
-                    {module.status}
-                  </span>
-                </div>
+                <h3 className="text-base font-bold text-primary">{module.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
                   {module.description}
                 </p>
-                <p className="mt-4 text-xs font-semibold text-slate-500">
-                  Not available yet
-                </p>
-              </article>
+              </Link>
             ))}
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-border-subtle bg-background p-5 sm:p-6">
-          <h2 className="text-lg font-bold text-primary">Help and next steps</h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Recent learning activity is not shown because assessment and study records do
-            not exist yet. If your academic placement looks wrong, ask an administrator to
-            review the academic catalog.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link
-              href="/contact"
-              className="rounded-lg border border-border-subtle bg-surface px-4 py-2 text-sm font-semibold text-primary hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              Contact and help
-            </Link>
-            <Link
-              href="/"
-              className="rounded-lg border border-border-subtle bg-surface px-4 py-2 text-sm font-semibold text-primary hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              About EduSpark
-            </Link>
           </div>
         </section>
       </div>

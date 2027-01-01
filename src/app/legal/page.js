@@ -1,3 +1,4 @@
+import Link from "next/link";
 import PublicPageShell from "@/components/layout/PublicPageShell";
 
 export const metadata = {
@@ -10,8 +11,22 @@ export default function LegalPage() {
     <PublicPageShell
       eyebrow="Legal"
       title="Privacy and terms summary"
-      description="This page gives a plain-language summary of how EduSpark handles data and what the current development build provides. It is a product summary, not a substitute for institutional legal review."
+      subtitle="Last updated: December 20, 2026 — A plain-language summary of how EduSpark handles data and platform access. For full sections, open the dedicated Privacy Policy or Terms of Use pages."
     >
+      <div className="mb-8 flex flex-wrap gap-3">
+        <Link
+          href="/privacy"
+          className="rounded-xl border border-border-subtle bg-white px-4 py-2 text-sm font-semibold text-primary transition-colors hover:border-indigo-brand/35 hover:bg-surface"
+        >
+          Open Privacy Policy
+        </Link>
+        <Link
+          href="/terms"
+          className="rounded-xl border border-border-subtle bg-white px-4 py-2 text-sm font-semibold text-primary transition-colors hover:border-indigo-brand/35 hover:bg-surface"
+        >
+          Open Terms of Use
+        </Link>
+      </div>
       <div className="space-y-10">
         <section id="privacy" className="scroll-mt-24">
           <h2 className="text-xl font-bold text-primary">Privacy Policy</h2>
@@ -81,3 +96,4 @@ export default function LegalPage() {
     </PublicPageShell>
   );
 }
+

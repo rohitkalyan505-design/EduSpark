@@ -1,0 +1,147 @@
+[
+  {
+    "name": "Login page loads",
+    "status": "PASS",
+    "note": "heading visible=true"
+  },
+  {
+    "name": "Manual admin login",
+    "status": "PASS",
+    "note": "Reached /admin/dashboard after manual login."
+  },
+  {
+    "name": "Dashboard runtime errors (initial)",
+    "status": "PASS",
+    "note": "pageErrors=[]"
+  },
+  {
+    "name": "Dashboard heading",
+    "status": "PASS",
+    "note": "visible=true"
+  },
+  {
+    "name": "Admin email displayed in shell",
+    "status": "PASS",
+    "note": "aside contains email=true"
+  },
+  {
+    "name": "Aside profile text",
+    "status": "INFO",
+    "note": "ESEduSparkAdmin WorkspaceADAdministratorrohitkalyan505@gmail.comOverviewAcademic ManagementFaculty RequestsContent Approval QueueSoon — coming soon. Content approval is planned for a later phase.Stude"
+  },
+  {
+    "name": "Admin nav items rendered",
+    "status": "PASS",
+    "note": "count=3 items=[\"Overview\",\"Academic Management\",\"Faculty Requests\"]"
+  },
+  {
+    "name": "Page loads: /admin/dashboard",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/dashboard newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/institutions",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/institutions newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/departments",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/departments newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/programmes",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/programmes newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/regulations",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/regulations newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/academic-years",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/academic-years newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/semesters",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/semesters newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/subjects",
+    "status": "FAIL",
+    "note": "url=http://127.0.0.1:3000/admin/faculty-requests newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/subject-offerings",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/subject-offerings newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/syllabus-units",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/syllabus-units newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/academics/topics",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/academics/topics newErrors=[]"
+  },
+  {
+    "name": "Page loads: /admin/faculty-requests",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/faculty-requests newErrors=[]"
+  },
+  {
+    "name": "Browser back navigation",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/dashboard"
+  },
+  {
+    "name": "Browser forward navigation",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/admin/faculty-requests"
+  },
+  {
+    "name": "Active nav state (dashboard)",
+    "status": "PASS",
+    "note": "active=Overview"
+  },
+  {
+    "name": "Active nav state (academics)",
+    "status": "PASS",
+    "note": "active=Academic Management"
+  },
+  {
+    "name": "Responsive 1366x768",
+    "status": "PASS",
+    "note": "screenshot captured"
+  },
+  {
+    "name": "Responsive 768x1024",
+    "status": "PASS",
+    "note": "screenshot captured"
+  },
+  {
+    "name": "Logout ends session",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/login"
+  },
+  {
+    "name": "Protected page after logout",
+    "status": "PASS",
+    "note": "url=http://127.0.0.1:3000/login"
+  },
+  {
+    "name": "API /auth/me after logout",
+    "status": "PASS",
+    "note": "status=401"
+  }
+]

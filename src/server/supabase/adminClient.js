@@ -59,3 +59,4 @@ export function getSupabaseAdminClient() {
   cachedSignature = signature;
   return cachedClient;
 }
+

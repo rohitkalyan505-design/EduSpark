@@ -119,4 +119,34 @@ describe("auth validation schemas", () => {
     expect(details[0]).toHaveProperty("field");
     expect(details[0]).toHaveProperty("message");
   });
+
+  it("reports clear required messages for empty academic selections and allows optional regulationId", () => {
+    const emptySelections = studentRegistrationSchema.safeParse({
+      fullName: "Asha Kumar",
+      institutionId: "",
+      departmentId: "",
+      academicProgramId: "",
+      regulationId: null,
+      academicYearId: "",
+      semesterId: "",
+      consentAccepted: true,
+    });
+    expect(emptySelections.success).toBe(false);
+    const messages = emptySelections.error.issues.map((issue) => issue.message);
+    expect(messages).toContain("Institution is required.");
+    expect(messages).toContain("Department is required.");
+    expect(messages).not.toContain("Institution must be a valid UUID.");
+
+    const withoutRegulation = studentRegistrationSchema.safeParse({
+      fullName: "Asha Kumar",
+      institutionId: "11111111-1111-4111-8111-111111111111",
+      departmentId: "22222222-2222-4222-8222-222222222222",
+      academicProgramId: "33333333-3333-4333-8333-333333333333",
+      regulationId: null,
+      academicYearId: "55555555-5555-4555-8555-555555555555",
+      semesterId: "66666666-6666-4666-8666-666666666666",
+      consentAccepted: true,
+    });
+    expect(withoutRegulation.success).toBe(true);
+  });
 });

@@ -4,9 +4,11 @@ import {
   assertAdmin,
   assertEmailVerified,
   assertFacultyApproved,
+  assertFacultyDepartmentOfferingAccess,
   assertFacultyOfferingAccess,
   assertRole,
   canAccessOffering,
+  getFacultyAccessState,
   getRedirectPathForContext,
   resolvePrimaryRole,
   sanitizeAuthContext,
@@ -119,6 +121,92 @@ describe("RBAC auth policies", () => {
     expect(() => assertFacultyApproved(approved)).not.toThrow();
   });
 
+  it("distinguishes pending, approved, and rejected faculty states under department-based access", () => {
+    expect(
+      getFacultyAccessState(
+        makeContext({
+          role: null,
+          profile: null,
+          facultyProfile: null,
+          facultyRequest: { request_status: "pending" },
+        })
+      )
+    ).toBe("pending");
+    expect(
+      getFacultyAccessState(
+        makeContext({
+          role: "faculty",
+          facultyProfile: { id: "fac-1", approval_status: "approved", primary_department_id: "dept-cse" },
+          facultyAssignments: [],
+        })
+      )
+    ).toBe("approved");
+    expect(
+      getRedirectPathForContext(
+        makeContext({
+          role: "faculty",
+          facultyProfile: { id: "fac-1", approval_status: "approved", primary_department_id: "dept-cse" },
+          facultyAssignments: [],
+        })
+      )
+    ).toBe("/faculty/dashboard");
+    expect(
+      getFacultyAccessState(
+        makeContext({
+          role: null,
+          profile: null,
+          facultyProfile: null,
+          facultyRequest: { request_status: "approved" },
+        })
+      )
+    ).toBe("approved_unlinked");
+    expect(
+      getRedirectPathForContext(
+        makeContext({
+          role: null,
+          profile: null,
+          facultyProfile: null,
+          facultyRequest: { request_status: "approved" },
+        })
+      )
+    ).toBe("/faculty-status");
+    expect(
+      getFacultyAccessState(
+        makeContext({
+          role: null,
+          profile: null,
+          facultyProfile: null,
+          facultyRequest: { request_status: "rejected" },
+        })
+      )
+    ).toBe("rejected");
+  });
+
+  it("enforces department-based offering authorization without requiring subject assignments", () => {
+    const cseFaculty = makeContext({
+      role: "faculty",
+      facultyProfile: { id: "fac-1", approval_status: "approved", primary_department_id: "dept-cse" },
+      facultyAssignments: [],
+    });
+    expect(() =>
+      assertFacultyDepartmentOfferingAccess(cseFaculty, {
+        id: "off-cse",
+        department_id: "dept-cse",
+        is_active: true,
+      })
+    ).not.toThrow();
+    expectCode(
+      () =>
+        assertFacultyDepartmentOfferingAccess(cseFaculty, {
+          id: "off-ece",
+          department_id: "dept-ece",
+          is_active: true,
+        }),
+      "FORBIDDEN_DEPARTMENT",
+      403
+    );
+  });
+
   it("restricts faculty access to active assigned subject offerings", () => {
     const context = makeContext({
       role: "faculty",
@@ -143,6 +231,11 @@ describe("RBAC auth policies", () => {
     expect(getRedirectPathForContext(null)).toBe("/login");
     expect(getRedirectPathForContext(makeContext({ emailVerified: false }))).toBe("/verify-email");
     expect(getRedirectPathForContext(makeContext({ profile: null }))).toBe("/onboarding");
+    expect(
+      getRedirectPathForContext(
+        makeContext({ profile: null, facultyRequest: { id: "req-1", request_status: "pending" } })
+      )
+    ).toBe("/faculty-status");
     expect(
       getRedirectPathForContext(
         makeContext({ profile: { ...makeContext().profile, account_status: "suspended" } })

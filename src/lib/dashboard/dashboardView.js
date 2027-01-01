@@ -177,7 +177,11 @@ export function buildStudentAcademicContext(context, structure, structureError =
     {
       key: "regulation",
       label: "Regulation",
-      value: usable ? formatCodeName(regulation) || unavailableLabel : "Catalog unavailable",
+      value: usable
+        ? regulationId
+          ? formatCodeName(regulation) || unavailableLabel
+          : "Not configured yet"
+        : "Catalog unavailable",
     },
     {
       key: "year",
@@ -393,7 +397,7 @@ export function buildFacultyDashboardView({
       "Assigned subjects could not be loaded right now. Please try again later.";
   } else if (assignedOfferings.length === 0) {
     assignmentNotice =
-      "No subject offerings are assigned to your faculty account yet. An administrator must assign you to an offering before faculty content tools can use it.";
+      "No individual subject assignments are set yet. This is optional — as an approved faculty member, you can upload resources for any active subject offering in your approved department across all B.Tech years and semesters.";
   } else if (offeringError) {
     assignmentNotice =
       "Assigned subject details could not be loaded from the active catalog. Only stored assignment records are shown.";
@@ -413,3 +417,4 @@ export function buildFacultyDashboardView({
     modules: FACULTY_MODULES.map((item) => ({ ...item })),
   };
 }
+

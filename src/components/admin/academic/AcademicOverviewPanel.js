@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 const COUNT_SECTIONS = [
@@ -71,35 +71,50 @@ export default function AcademicOverviewPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let ignore = false;
-    fetch("/api/v1/admin/academics/overview", {
-      cache: "no-store",
-      credentials: "same-origin",
-    })
-      .then(async (response) => {
-        const payload = await response.json().catch(() => null);
-        if (!response.ok || !payload?.success) {
-          throw new Error(payload?.error?.message || "Could not load catalog overview.");
-        }
-        return payload.data;
-      })
-      .then((result) => {
-        if (ignore) return;
-        setData(result);
-        setError("");
-      })
-      .catch((err) => {
-        if (ignore) return;
-        setError(err.message || "Could not load catalog overview.");
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const response = await fetch("/api/v1/admin/academics/overview", {
+        cache: "no-store",
+        credentials: "same-origin",
       });
-    return () => {
-      ignore = true;
-    };
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.error?.message || "Could not load catalog overview.");
+      }
+      setData(payload.data);
+    } catch (err) {
+      setError(err.message || "Could not load catalog overview.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      await Promise.resolve();
+      load();
+    })();
+  }, [load]);
+
+  useEffect(() => {
+    const poll = () => {
+      if (document.visibilityState !== "visible") return;
+      void load();
+    };
+    const timer = window.setInterval(poll, 15000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const onFocus = () => void load();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [load]);
 
   if (loading) {
     return <p className="text-sm text-slate-600">Loading academic catalog overview...</p>;
@@ -183,3 +198,4 @@ export default function AcademicOverviewPanel() {
     </div>
   );
 }
+

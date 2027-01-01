@@ -248,6 +248,27 @@ export default function AcademicManagerPanel({ entityKey }) {
     };
   }, [config, query, refreshVersion]);
 
+  useEffect(() => {
+    if (!config) return undefined;
+    const poll = () => {
+      if (document.visibilityState !== "visible") return;
+      setLoading(true);
+      setRefreshVersion((value) => value + 1);
+    };
+    const timer = window.setInterval(poll, 15000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") poll();
+    };
+    const onFocus = () => poll();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [config]);
+
   const hasActiveQuery = useMemo(() => {
     return Boolean(
       query.q || Object.values(query.filters || {}).some((value) => value !== "" && value !== undefined)
@@ -884,3 +905,4 @@ export default function AcademicManagerPanel({ entityKey }) {
     </div>
   );
 }
+

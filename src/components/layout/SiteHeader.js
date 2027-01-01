@@ -3,56 +3,105 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import EduSparkLogo from "@/components/layout/EduSparkLogo";
+import {
+  CloseIcon,
+  LayoutGridIcon,
+  MenuIcon,
+  UserIcon,
+} from "@/components/icons/EduSparkIcons";
+import {
+  fetchHeaderSession,
+  readCachedHeaderSession,
+} from "@/lib/auth/sessionHeaderCache";
 
 const NAV_LINKS = [
+  { href: "/", label: "Home" },
   { href: "/about", label: "About" },
   { href: "/features", label: "Features" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/departments", label: "Departments" },
-  { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
 ];
 
-/**
- * Responsive public website header with desktop navigation and a mobile menu.
- */
+function isActivePath(pathname, href) {
+  if (!pathname) return false;
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function resolveVerifiedWorkspace(session) {
+  const user = session?.user;
+  const homeHref = session?.homeHref;
+  if (
+    !session?.authenticated ||
+    !user ||
+    user.emailVerified !== true ||
+    user.profile?.accountStatus !== "active"
+  ) {
+    return null;
+  }
+
+  if (user.role === "admin" && homeHref === "/admin/dashboard") {
+    return { href: "/admin/dashboard", label: "Admin Dashboard" };
+  }
+  if (
+    user.role === "faculty" &&
+    user.facultyProfile?.approvalStatus === "approved" &&
+    homeHref === "/faculty/dashboard"
+  ) {
+    return { href: "/faculty/dashboard", label: "Faculty Dashboard" };
+  }
+  if (user.role === "student" && user.studentProfile && homeHref === "/student/dashboard") {
+    return { href: "/student/dashboard", label: "Student Dashboard" };
+  }
+  return null;
+}
+
 export default function SiteHeader() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState(null);
+  const [sessionState, setSessionState] = useState(() => readCachedHeaderSession());
+  const mobileMenuOpen = mobileMenuPath === pathname;
 
   useEffect(() => {
-    if (!open) return undefined;
-    function handleKeyDown(event) {
-      if (event.key === "Escape") setOpen(false);
+    let active = true;
+    fetchHeaderSession().then((data) => {
+      if (!active || !data) return;
+      setSessionState(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    function onKeyDown(event) {
+      if (event.key === "Escape") {
+        setMobileMenuPath(null);
+      }
     }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const workspaceAction = resolveVerifiedWorkspace(sessionState);
+  const logoHref = workspaceAction ? workspaceAction.href : "/";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border-subtle bg-background/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-border-subtle bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link
-          href="/"
-          className="flex items-center gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          href={logoHref}
+          className="rounded-xl py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-brand"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold tracking-tight text-primary-foreground"
-          >
-            ES
-          </span>
-          <span className="flex flex-col">
-            <span className="text-lg font-bold tracking-tight text-primary">EduSpark</span>
-            <span className="text-[11px] font-medium tracking-wider text-accent uppercase">
-              Learn · Prepare · Improve
-            </span>
-          </span>
+          <EduSparkLogo />
         </Link>
 
-        <nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = isActivePath(pathname, item.href);
             return (
               <Link
                 key={item.href}
@@ -60,8 +109,8 @@ export default function SiteHeader() {
                 aria-current={isActive ? "page" : undefined}
                 className={
                   isActive
-                    ? "text-sm font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    : "text-sm font-medium text-slate-600 transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    ? "rounded-lg bg-lavender/80 px-3 py-2 text-sm font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-brand"
+                    : "rounded-lg px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-brand"
                 }
               >
                 {item.label}
@@ -70,71 +119,85 @@ export default function SiteHeader() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
-          <Link
-            href="/login"
-            className="text-sm font-medium text-slate-600 transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            Login
-          </Link>
-          <Link
-            href="/register"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            Get Started
-          </Link>
-        </div>
+        <div className="flex items-center gap-2">
+          {workspaceAction ? (
+            <Link
+              href={workspaceAction.href}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-brand focus-visible:ring-offset-2"
+            >
+              <LayoutGridIcon className="h-4 w-4" />
+              <span>{workspaceAction.label}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-brand focus-visible:ring-offset-2"
+            >
+              <UserIcon className="h-4 w-4" />
+              <span>Login</span>
+            </Link>
+          )}
 
-        <div className="flex items-center gap-2 lg:hidden">
-          <Link
-            href="/register"
-            className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm"
-          >
-            Get Started
-          </Link>
           <button
             type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-expanded={open}
+            onClick={() => setMobileMenuPath((prev) => (prev === pathname ? null : pathname))}
+            aria-expanded={mobileMenuOpen}
             aria-controls="public-mobile-navigation"
-            aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-            className="rounded-lg border border-border-subtle bg-background px-3 py-2 text-sm font-semibold text-primary transition-colors hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-white text-primary transition-colors hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-brand lg:hidden"
           >
-            {open ? "Close" : "Menu"}
+            {mobileMenuOpen ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {open ? (
-        <div
+      {mobileMenuOpen ? (
+        <nav
           id="public-mobile-navigation"
-          className="border-t border-border-subtle bg-background px-4 py-4 lg:hidden"
+          aria-label="Mobile navigation"
+          className="border-t border-border-subtle bg-white px-4 py-3 shadow-md lg:hidden"
         >
-          <nav aria-label="Mobile primary navigation" className="flex flex-col gap-1">
-            {NAV_LINKS.map((item) => (
+          <ul className="space-y-1">
+            {NAV_LINKS.map((item) => {
+              const isActive = isActivePath(pathname, item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setMobileMenuPath(null)}
+                    className={
+                      isActive
+                        ? "block rounded-lg bg-lavender/80 px-3 py-2.5 text-sm font-semibold text-primary"
+                        : "block rounded-lg px-3 py-2.5 text-sm font-medium text-text-muted transition-colors hover:bg-surface hover:text-primary"
+                    }
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {!workspaceAction ? (
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border-subtle pt-3">
               <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                aria-current={pathname === item.href ? "page" : undefined}
-                className={
-                  pathname === item.href
-                    ? "rounded-lg bg-surface px-3 py-2.5 text-sm font-semibold text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    : "rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-surface hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                }
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border-subtle bg-white px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface"
               >
-                {item.label}
+                <UserIcon className="h-4 w-4" />
+                <span>Login</span>
               </Link>
-            ))}
-            <Link
-              href="/login"
-              onClick={() => setOpen(false)}
-              className="mt-2 rounded-lg border border-border-subtle px-3 py-2.5 text-center text-sm font-semibold text-primary hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              Login
-            </Link>
-          </nav>
-        </div>
+              <Link
+                href="/register"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex items-center justify-center rounded-lg bg-indigo-brand px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-brand-hover"
+              >
+                Get Started
+              </Link>
+            </div>
+          ) : null}
+        </nav>
       ) : null}
     </header>
   );

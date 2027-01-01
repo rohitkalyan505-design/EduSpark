@@ -1,6 +1,7 @@
 import { AppError } from "@/server/errors";
 import { assertAdmin } from "@/server/policies/authPolicies";
 import * as defaultAcademicAdminRepository from "@/server/repositories/academicAdminRepository";
+import { invalidateAcademicStructureCache } from "@/server/services/academicService";
 
 const ENTITY_META = {
   institution: { table: "institutions", singular: "Institution" },
@@ -231,6 +232,7 @@ function serializeEntity(entity, row) {
         subjectOffering: relationSummary(row, "subject_offerings", {
           id: "id",
           subjectId: "subject_id",
+          subjects: "subjects",
         }),
       };
     case "topic":
@@ -897,6 +899,7 @@ export async function createAcademicEntityService({ context, entity, input, deps
     ...auditSummary(entity, created),
     changedFields: Object.keys(input),
   });
+  invalidateAcademicStructureCache();
 
   return { item: serializeEntity(entity, created) };
 }
@@ -940,8 +943,10 @@ export async function updateAcademicEntityService({ context, entity, id, input, 
   }
 
   await writeAudit(repo, context, entity, action, updated.id, metadata);
+  invalidateAcademicStructureCache();
 
   return { item: serializeEntity(entity, updated) };
 }
 
 export { ENTITY_META as ACADEMIC_ENTITY_META };
+

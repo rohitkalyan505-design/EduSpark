@@ -250,7 +250,7 @@ describe("Phase 3 database migrations against embedded PostgreSQL (PGlite)", () 
     expect(valid.request_status).toBe("approved");
   });
 
-  it("requires regulation_id on student profiles", async () => {
+  it("allows nullable regulation_id when unconfigured while enforcing foreign-key validity", async () => {
     await expect(
       db.query(
         `INSERT INTO public.profiles (firebase_uid, email, full_name) VALUES ('fb-no-reg', 'noreg@example.test', 'No Reg')`
@@ -260,10 +260,16 @@ describe("Phase 3 database migrations against embedded PostgreSQL (PGlite)", () 
       `SELECT id FROM public.profiles WHERE firebase_uid = 'fb-no-reg'`
     );
 
+    const inserted = await one(
+      `INSERT INTO public.student_profiles (profile_id, institution_id, department_id, academic_program_id, academic_year_id, semester_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING regulation_id`,
+      [noRegProfile.id, ids.institution, ids.department, ids.program, ids.year, ids.semester]
+    );
+    expect(inserted.regulation_id).toBeNull();
+
     await expect(
       db.query(
-        `INSERT INTO public.student_profiles (profile_id, institution_id, department_id, academic_program_id, academic_year_id, semester_id) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [noRegProfile.id, ids.institution, ids.department, ids.program, ids.year, ids.semester]
+        `UPDATE public.student_profiles SET regulation_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' WHERE profile_id = $1`,
+        [noRegProfile.id]
       )
     ).rejects.toThrow();
   });

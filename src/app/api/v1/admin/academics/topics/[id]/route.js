@@ -12,3 +12,4 @@ export async function PATCH(request, context) {
   const { id } = await context.params;
   return handleUpdateAcademicEntity(request, "topic", id);
 }
+

@@ -318,6 +318,17 @@ export function createFakeAuthDeps(seed = {}) {
       }
       return null;
     },
+    async findLatestFacultyRequest(identity) {
+      for (const request of state.facultyRequests.values()) {
+        if (identity?.firebaseUid && request.firebase_uid === identity.firebaseUid) {
+          return { ...request };
+        }
+        if (identity?.email && request.email === identity.email.toLowerCase()) {
+          return { ...request };
+        }
+      }
+      return null;
+    },
     async findFacultyRequestById(id) {
       const request = state.facultyRequests.get(id);
       return request ? { ...request } : null;
@@ -424,10 +435,125 @@ export function createFakeAuthDeps(seed = {}) {
         .filter((row) => row.faculty_profile_id === facultyProfileId)
         .map((row) => ({ ...row }));
     },
+    async ensureAdminAccount(input) {
+      let profile = null;
+      for (const row of state.profiles.values()) {
+        if (row.firebase_uid === input.firebaseUid) {
+          profile = row;
+          break;
+        }
+      }
+      if (!profile) {
+        for (const row of state.profiles.values()) {
+          if (row.email.toLowerCase() === input.email.toLowerCase()) {
+            profile = row;
+            break;
+          }
+        }
+        if (profile && profile.firebase_uid !== input.firebaseUid) {
+          throw Object.assign(new Error("conflict"), { category: "conflict" });
+        }
+      }
+      let created = false;
+      if (!profile) {
+        profile = addProfile(
+          {
+            firebase_uid: input.firebaseUid,
+            email: input.email.toLowerCase(),
+            full_name: input.fullName,
+            account_status: "active",
+            email_verified: true,
+          },
+          "admin"
+        );
+        created = true;
+      } else {
+        profile.account_status = "active";
+        profile.email_verified = true;
+        if (!profile.full_name) profile.full_name = input.fullName;
+      }
+      const adminRole = state.roles.find((role) => role.code === "admin");
+      const existingRole = state.userRoles.find(
+        (row) => row.profile_id === profile.id && row.role_id === adminRole.id
+      );
+      if (!existingRole) {
+        state.userRoles.push({
+          profile_id: profile.id,
+          role_id: adminRole.id,
+          is_active: true,
+        });
+      } else {
+        existingRole.is_active = true;
+      }
+      if (created) {
+        state.auditLogs.push({
+          action: "admin_account_provisioned",
+          target_table: "profiles",
+          target_id: profile.id,
+        });
+      }
+      return { profile: { ...profile }, created };
+    },
+  };
+
+  const academicRepo = {
+    async listActiveAcademicStructure() {
+      return {
+        institutions: [
+          { id: "11111111-1111-4111-8111-111111111111", code: "CMREC", name: "CMR Engineering College" },
+        ],
+        departments: [
+          {
+            id: "22222222-2222-4222-8222-222222222222",
+            institution_id: "11111111-1111-4111-8111-111111111111",
+            code: "CSE",
+            name: "Computer Science and Engineering",
+            display_order: 1,
+          },
+        ],
+        academicPrograms: [
+          {
+            id: "33333333-3333-4333-8333-333333333333",
+            institution_id: "11111111-1111-4111-8111-111111111111",
+            code: "BTECH",
+            name: "B.Tech",
+            duration_years: 4,
+          },
+        ],
+        regulations: seed.withoutRegulations
+          ? []
+          : [
+              {
+                id: "44444444-4444-4444-8444-444444444444",
+                institution_id: "11111111-1111-4111-8111-111111111111",
+                academic_program_id: "33333333-3333-4333-8333-333333333333",
+                code: "R22",
+                name: "Regulation 2022",
+                effective_from_year: 2022,
+              },
+            ],
+        academicYears: [
+          {
+            id: "55555555-5555-4555-8555-555555555555",
+            academic_program_id: "33333333-3333-4333-8333-333333333333",
+            year_number: 1,
+            label: "1st Year",
+          },
+        ],
+        semesters: [
+          {
+            id: "66666666-6666-4666-8666-666666666666",
+            academic_year_id: "55555555-5555-4555-8555-555555555555",
+            semester_number: 1,
+            label: "Semester 1",
+          },
+        ],
+      };
+    },
   };
 
   return {
-    deps: { auth, repo },
+    deps: { auth, repo, academicRepo },
     state,
     tokens,
     sessions,

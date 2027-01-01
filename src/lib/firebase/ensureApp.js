@@ -17,3 +17,4 @@ export function ensureFirebaseAuth({ getApps, initializeApp, getAuth, config }) 
       : initializeApp(config);
   return getAuth(app);
 }
+

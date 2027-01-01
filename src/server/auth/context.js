@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { AppError } from "@/server/errors";
 import {
   SESSION_COOKIE_NAME,
@@ -27,6 +28,7 @@ export function getDefaultAuthDeps() {
         getFirebaseAdminAuth().createSessionCookie(idToken, options),
       revokeRefreshTokens: (uid) =>
         getFirebaseAdminAuth().revokeRefreshTokens(uid),
+      getUser: (uid) => getFirebaseAdminAuth().getUser(uid),
     },
     repo: defaultUserRepository,
   };
@@ -60,12 +62,17 @@ export async function resolveAuthContext(decoded, repo) {
     role: null,
     studentProfile: null,
     facultyProfile: null,
+    facultyRequest: null,
     entitlement: null,
     tokenType: null,
   };
 
   let profile = await repo.findProfileByFirebaseUid(uid);
   if (!profile) {
+    if (typeof repo.findLatestFacultyRequest === "function") {
+      context.facultyRequest =
+        (await repo.findLatestFacultyRequest({ firebaseUid: uid, email })) || null;
+    }
     return context;
   }
 
@@ -81,11 +88,26 @@ export async function resolveAuthContext(decoded, repo) {
   context.role = role;
 
   if (role === "student") {
-    context.studentProfile = await repo.findStudentProfile(profile.id);
-    context.entitlement = await repo.findActiveEntitlement(profile.id);
+    const [studentProfile, entitlement] = await Promise.all([
+      repo.findStudentProfile(profile.id),
+      repo.findActiveEntitlement(profile.id),
+    ]);
+    context.studentProfile = studentProfile;
+    context.entitlement = entitlement;
   }
   if (role === "faculty") {
     context.facultyProfile = await repo.findFacultyProfile(profile.id);
+    if (
+      context.facultyProfile?.id &&
+      typeof repo.listFacultyAssignmentsByProfile === "function"
+    ) {
+      const assignments = await repo.listFacultyAssignmentsByProfile(
+        context.facultyProfile.id
+      );
+      context.facultyAssignments = (assignments || []).filter(
+        (row) => row && row.is_active !== false
+      );
+    }
   }
 
   return context;
@@ -159,6 +181,7 @@ export async function authenticateRequestOptional(request, deps) {
  * @returns {Promise<{ status: "unauthenticated" | "config_missing" | "authenticated", context: any | null, error?: any }>}
  */
 export async function getServerPageAuth(deps) {
+  await connection();
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!sessionCookie) {
@@ -187,3 +210,4 @@ export async function getServerPageAuth(deps) {
     return { status: "unauthenticated", context: null };
   }
 }
+

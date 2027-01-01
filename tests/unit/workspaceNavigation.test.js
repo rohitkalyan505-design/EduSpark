@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getWorkspaceHomeHref,
   getWorkspaceNavigation,
   resolveActiveNavigationKey,
   WORKSPACE_ROLE_KEYS,
@@ -50,6 +51,13 @@ describe("Phase 6 workspace navigation", () => {
       "/admin/dashboard",
       "/admin/academics",
       "/admin/faculty-requests",
+      "/admin/subject-requests",
+      "/admin/resources",
+      "/admin/content-approvals",
+      "/admin/users",
+      "/admin/audit-logs",
+      "/admin/settings",
+      "/admin/help",
     ]);
     for (const href of hrefs) {
       expect(href.startsWith("/admin/")).toBe(true);
@@ -89,5 +97,13 @@ describe("Phase 6 workspace navigation", () => {
       resolveActiveNavigationKey("admin", "/admin/academics/institutions")
     ).toBe("admin-academics");
     expect(resolveActiveNavigationKey("admin", "/unknown")).toBeNull();
+  });
+
+  it("resolves role-aware logo destinations", () => {
+    expect(getWorkspaceHomeHref("student")).toBe("/student/dashboard");
+    expect(getWorkspaceHomeHref("faculty")).toBe("/faculty/dashboard");
+    expect(getWorkspaceHomeHref("admin")).toBe("/admin/dashboard");
+    expect(getWorkspaceHomeHref(null, "/faculty-status")).toBe("/faculty-status");
+    expect(getWorkspaceHomeHref(null)).toBe("/");
   });
 });

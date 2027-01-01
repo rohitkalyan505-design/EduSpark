@@ -66,3 +66,4 @@ export function assertFirebasePublicConfig(config) {
     throw error;
   }
 }
+

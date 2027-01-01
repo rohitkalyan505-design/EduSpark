@@ -1,4 +1,7 @@
-import { getRedirectPathForContext } from "@/server/policies/authPolicies";
+import {
+  getFacultyAccessState,
+  getRedirectPathForContext,
+} from "@/server/policies/authPolicies";
 
 /**
  * Evaluates whether a trusted auth context may view a protected page.
@@ -12,6 +15,7 @@ export function evaluatePageUserAccess(context, options = {}) {
   const {
     allowedRoles = null,
     allowNoProfile = false,
+    allowPendingFaculty = false,
     allowInactive = false,
   } = options;
 
@@ -26,6 +30,12 @@ export function evaluatePageUserAccess(context, options = {}) {
   }
 
   if (!context.profile) {
+    if (context.facultyRequest) {
+      if (allowPendingFaculty) {
+        return { status: "ok", context, nextPath };
+      }
+      return { status: "redirect", to: "/faculty-status" };
+    }
     if (!allowNoProfile) {
       return { status: "redirect", to: "/onboarding" };
     }
@@ -44,7 +54,7 @@ export function evaluatePageUserAccess(context, options = {}) {
     if (!allowedRoles.includes(context.role)) {
       if (
         context.role === "faculty" &&
-        context.facultyProfile?.approval_status !== "approved"
+        getFacultyAccessState(context) !== "approved"
       ) {
         return { status: "redirect", to: "/faculty-status" };
       }
@@ -56,7 +66,8 @@ export function evaluatePageUserAccess(context, options = {}) {
     if (
       allowedRoles.includes("faculty") &&
       context.role === "faculty" &&
-      context.facultyProfile?.approval_status !== "approved"
+      context.facultyProfile?.approval_status !== "approved" &&
+      !allowPendingFaculty
     ) {
       return { status: "redirect", to: "/faculty-status" };
     }
@@ -64,3 +75,4 @@ export function evaluatePageUserAccess(context, options = {}) {
 
   return { status: "ok", context, nextPath };
 }
+

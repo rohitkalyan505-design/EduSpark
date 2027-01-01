@@ -1,10 +1,26 @@
 import { z } from "zod";
 
 const uuidSchema = (label) =>
-  z
-    .string({ error: `${label} is required.` })
-    .trim()
-    .uuid(`${label} must be a valid UUID.`);
+  z.preprocess(
+    (value) => {
+      if (typeof value !== "string") return value;
+      const trimmed = value.trim();
+      return trimmed === "" ? undefined : trimmed;
+    },
+    z
+      .string({ error: `${label} is required.` })
+      .uuid(`${label} must be a valid UUID.`)
+  );
+
+const optionalUuidSchema = (label) =>
+  z.preprocess(
+    (value) => {
+      if (value === null || value === undefined) return null;
+      if (typeof value === "string" && value.trim() === "") return null;
+      return typeof value === "string" ? value.trim() : value;
+    },
+    z.string().uuid(`${label} must be a valid UUID.`).nullable().optional()
+  );
 
 const optionalTrimmedString = (max, label) =>
   z.preprocess(
@@ -96,7 +112,7 @@ export const studentRegistrationSchema = z
     institutionId: uuidSchema("Institution"),
     departmentId: uuidSchema("Department"),
     academicProgramId: uuidSchema("Academic programme"),
-    regulationId: uuidSchema("Regulation"),
+    regulationId: optionalUuidSchema("Regulation"),
     academicYearId: uuidSchema("Academic year"),
     semesterId: uuidSchema("Semester"),
     rollNumber: optionalTrimmedString(50, "Roll number"),
@@ -154,6 +170,14 @@ export const facultyAssignmentSchema = z
   })
   .strict();
 
+export const facultyAssignmentUpdateSchema = z
+  .object({
+    isActive: z.boolean().optional(),
+    studentGroupScope: optionalTrimmedString(100, "Student group scope").nullable(),
+    canViewStudentProgress: z.boolean().optional(),
+  })
+  .strict();
+
 /**
  * Normalises Zod issues into the API error details array.
  * @param {import("zod").ZodError} error
@@ -165,3 +189,4 @@ export function formatZodIssues(error) {
     message: issue.message,
   }));
 }
+

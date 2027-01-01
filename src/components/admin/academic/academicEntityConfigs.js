@@ -494,7 +494,15 @@ export const ACADEMIC_ENTITY_CONFIGS = {
       {
         key: "subjectOfferingId",
         label: "Subject offering",
-        format: (row) => String(row.subjectOfferingId).slice(0, 8),
+        format: (row) => {
+          const subject = Array.isArray(row.subjectOffering?.subjects)
+            ? row.subjectOffering.subjects[0]
+            : row.subjectOffering?.subjects || row.subject_offerings?.subjects;
+          if (subject?.subject_code) {
+            return `${subject.subject_code} — ${subject.name}`;
+          }
+          return String(row.subjectOfferingId).slice(0, 8);
+        },
       },
       { key: "description", label: "Description", format: (row) => row.description || "—" },
     ],
@@ -575,3 +583,4 @@ export const ACADEMIC_ENTITY_CONFIGS = {
     ],
   },
 };
+
