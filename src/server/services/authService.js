@@ -1,10 +1,11 @@
-import { AppError } from "@/server/errors";
+import { AppError, ConfigurationError } from "@/server/errors";
 import {
   SESSION_MAX_AGE_MS,
   getSessionCookieFromRequest,
   getBearerTokenFromRequest,
 } from "@/server/auth/cookies";
 import { getDefaultAuthDeps, resolveAuthContext } from "@/server/auth/context";
+import { logFirebaseAuthFailure } from "@/server/firebase/admin";
 import * as defaultAcademicRepository from "@/server/repositories/academicRepository";
 import {
   assertAdmin,
@@ -15,8 +16,14 @@ import {
   sanitizeAuthContext,
 } from "@/server/policies/authPolicies";
 
-function mapFirebaseAuthError(error) {
+function mapFirebaseAuthError(error, operation = "verify") {
+  logFirebaseAuthFailure(operation, error);
   const code = error?.code || "";
+  if (code === "app/invalid-credential" || code === "auth/invalid-credential") {
+    return new ConfigurationError(
+      "Firebase Admin credentials could not be authenticated on the server."
+    );
+  }
   if (
     code === "auth/id-token-expired" ||
     code === "auth/session-cookie-expired" ||
@@ -56,7 +63,7 @@ export async function createSessionService({ idToken, deps }) {
     decoded = await resolvedDeps.auth.verifyIdToken(idToken);
   } catch (error) {
     if (error?.code === "SERVICE_NOT_CONFIGURED") throw error;
-    throw mapFirebaseAuthError(error);
+    throw mapFirebaseAuthError(error, "verifyIdToken");
   }
 
   const context = await resolveAuthContext(decoded, resolvedDeps.repo);
@@ -86,7 +93,7 @@ export async function createSessionService({ idToken, deps }) {
     });
   } catch (error) {
     if (error?.code === "SERVICE_NOT_CONFIGURED") throw error;
-    throw mapFirebaseAuthError(error);
+    throw mapFirebaseAuthError(error, "createSessionCookie");
   }
 
   return {

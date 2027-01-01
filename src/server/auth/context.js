@@ -8,6 +8,7 @@ import {
 } from "@/server/auth/cookies";
 import {
   getFirebaseAdminAuth,
+  logFirebaseAuthFailure,
   verifyFirebaseIdToken,
   verifyFirebaseSessionCookie,
 } from "@/server/firebase/admin";
@@ -145,6 +146,10 @@ export async function authenticateRequest(request, deps) {
     }
   } catch (error) {
     if (error instanceof AppError) throw error;
+    logFirebaseAuthFailure(
+      bearerToken ? "authenticateRequest.verifyIdToken" : "authenticateRequest.verifySessionCookie",
+      error
+    );
     throw new AppError(
       "INVALID_SESSION",
       "Your session is invalid or has expired. Sign in again.",
@@ -196,6 +201,7 @@ export async function getServerPageAuth(deps) {
     if (error?.code === "SERVICE_NOT_CONFIGURED") {
       return { status: "config_missing", context: null, error };
     }
+    logFirebaseAuthFailure("getServerPageAuth.verifySessionCookie", error);
     return { status: "unauthenticated", context: null };
   }
 
