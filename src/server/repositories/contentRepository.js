@@ -248,6 +248,7 @@ export async function updateResourceStatus(input, client) {
     approved_by: input.reviewerId || null,
   };
   if (input.status === "approved") changes.published_at = new Date().toISOString();
+  else changes.published_at = null;
   const { data, error } = await db
     .from("resources")
     .update(changes)

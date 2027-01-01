@@ -95,6 +95,22 @@ function normalizeKey(value) {
   return String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+const VALID_REVIEW_DECISIONS = ["approve", "reject", "changes_requested"];
+
+function assertValidReviewDecision(decision) {
+  if (!VALID_REVIEW_DECISIONS.includes(decision)) {
+    throw new AppError("VALIDATION_ERROR", "Invalid review decision.", { status: 400 });
+  }
+}
+
+function reviewPublicationStatus(decision) {
+  return decision === "approve" ? "approved" : decision === "changes_requested" ? "draft" : "rejected";
+}
+
+function reviewDecisionValue(decision) {
+  return decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "changes_requested";
+}
+
 export async function submitMissingSubjectRequestService({ context, input, file = null, deps }) {
   assertFacultyApproved(context);
   const approvedDepartmentId = context.facultyProfile?.primary_department_id;
@@ -515,27 +531,44 @@ export async function updateResourceService({ context, resourceId, input, deps }
 
 export async function reviewResourceService({ context, resourceId, input, deps }) {
   assertAdmin(context);
+  assertValidReviewDecision(input?.decision);
   const repo = getRepo(deps);
   const resource = await repo.findResourceById(resourceId);
   if (!resource) throw new AppError("NOT_FOUND", "Resource not found.", { status: 404 });
   if (resource.publication_status !== "pending_review") {
     throw new AppError("INVALID_STATE", "This resource is not awaiting review.", { status: 409 });
   }
-  const status = input.decision === "approve" ? "approved" : input.decision === "changes_requested" ? "draft" : "rejected";
+  const status = reviewPublicationStatus(input.decision);
+  const decision = reviewDecisionValue(input.decision);
   const updated = await repo.updateResourceStatus({
     resourceId,
     status,
     reviewerId: context.profile.id,
   });
-  await repo.createContentReview({
-    entityType: "resource",
-    entityId: resourceId,
-    submittedBy: resource.created_by,
-    reviewerId: context.profile.id,
-    decision: input.decision === "changes_requested" ? "changes_requested" : input.decision,
-    comments: input.comments || null,
-    reviewedAt: new Date().toISOString(),
-  });
+  try {
+    await repo.createContentReview({
+      entityType: "resource",
+      entityId: resourceId,
+      submittedBy: resource.created_by,
+      reviewerId: context.profile.id,
+      decision,
+      comments: input.comments || null,
+      reviewedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    // Roll back the publication-state change so a failed review record cannot
+    // leave an inconsistent resource state behind.
+    try {
+      await repo.updateResourceStatus({
+        resourceId,
+        status: "pending_review",
+        reviewerId: null,
+      });
+    } catch {
+      // Preserve the original persistence error.
+    }
+    throw error;
+  }
   const userRepo = getUserRepo(deps);
   try {
     await userRepo.createNotification({ recipientProfileId: resource.created_by, category: "approval", title: "Resource review update", message: `Your resource "${resource.title}" was ${status}.`, actionUrl: "/faculty/resources" });
@@ -574,23 +607,34 @@ export async function submitQuestionService({ context, input, deps }) {
 
 export async function reviewQuestionService({ context, questionId, input, deps }) {
   assertAdmin(context);
+  assertValidReviewDecision(input?.decision);
   const repo = getRepo(deps);
   const question = await repo.findQuestionById(questionId);
   if (!question) throw new AppError("NOT_FOUND", "Question not found.", { status: 404 });
   if (question.publication_status !== "pending_review") {
     throw new AppError("INVALID_STATE", "This question is not awaiting review.", { status: 409 });
   }
-  const status = input.decision === "approve" ? "approved" : input.decision === "changes_requested" ? "draft" : "rejected";
+  const status = reviewPublicationStatus(input.decision);
+  const decision = reviewDecisionValue(input.decision);
   const updated = await repo.updateQuestionStatus({ questionId, status, reviewerId: context.profile.id });
-  await repo.createContentReview({
-    entityType: "question",
-    entityId: questionId,
-    submittedBy: question.created_by,
-    reviewerId: context.profile.id,
-    decision: input.decision === "changes_requested" ? "changes_requested" : input.decision,
-    comments: input.comments || null,
-    reviewedAt: new Date().toISOString(),
-  });
+  try {
+    await repo.createContentReview({
+      entityType: "question",
+      entityId: questionId,
+      submittedBy: question.created_by,
+      reviewerId: context.profile.id,
+      decision,
+      comments: input.comments || null,
+      reviewedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    try {
+      await repo.updateQuestionStatus({ questionId, status: "pending_review", reviewerId: null });
+    } catch {
+      // Preserve the original persistence error.
+    }
+    throw error;
+  }
   return { item: updated };
 }
 
@@ -617,18 +661,29 @@ export async function submitAnswerService({ context, input, deps }) {
 
 export async function reviewAnswerService({ context, answerId, input, deps }) {
   assertAdmin(context);
+  assertValidReviewDecision(input?.decision);
   const repo = getRepo(deps);
-  const status = input.decision === "approve" ? "approved" : input.decision === "changes_requested" ? "draft" : "rejected";
+  const status = reviewPublicationStatus(input.decision);
+  const decision = reviewDecisionValue(input.decision);
   const updated = await repo.updateAnswerStatus({ answerId, status, reviewerId: context.profile.id });
-  await repo.createContentReview({
-    entityType: "answer",
-    entityId: answerId,
-    submittedBy: updated.created_by,
-    reviewerId: context.profile.id,
-    decision: input.decision === "changes_requested" ? "changes_requested" : input.decision,
-    comments: input.comments || null,
-    reviewedAt: new Date().toISOString(),
-  });
+  try {
+    await repo.createContentReview({
+      entityType: "answer",
+      entityId: answerId,
+      submittedBy: updated.created_by,
+      reviewerId: context.profile.id,
+      decision,
+      comments: input.comments || null,
+      reviewedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    try {
+      await repo.updateAnswerStatus({ answerId, status: "pending_review", reviewerId: null });
+    } catch {
+      // Preserve the original persistence error.
+    }
+    throw error;
+  }
   return { item: updated };
 }
 
@@ -660,18 +715,29 @@ export async function createAssessmentService({ context, input, deps }) {
 
 export async function reviewAssessmentService({ context, assessmentId, input, deps }) {
   assertAdmin(context);
+  assertValidReviewDecision(input?.decision);
   const repo = getRepo(deps);
-  const status = input.decision === "approve" ? "approved" : input.decision === "changes_requested" ? "draft" : "rejected";
+  const status = reviewPublicationStatus(input.decision);
+  const decision = reviewDecisionValue(input.decision);
   const updated = await repo.updateAssessmentStatus({ assessmentId, status, reviewerId: context.profile.id });
-  await repo.createContentReview({
-    entityType: "assessment",
-    entityId: assessmentId,
-    submittedBy: updated.created_by,
-    reviewerId: context.profile.id,
-    decision: input.decision === "changes_requested" ? "changes_requested" : input.decision,
-    comments: input.comments || null,
-    reviewedAt: new Date().toISOString(),
-  });
+  try {
+    await repo.createContentReview({
+      entityType: "assessment",
+      entityId: assessmentId,
+      submittedBy: updated.created_by,
+      reviewerId: context.profile.id,
+      decision,
+      comments: input.comments || null,
+      reviewedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    try {
+      await repo.updateAssessmentStatus({ assessmentId, status: "pending_review", reviewerId: null });
+    } catch {
+      // Preserve the original persistence error.
+    }
+    throw error;
+  }
   return { item: updated };
 }
 
